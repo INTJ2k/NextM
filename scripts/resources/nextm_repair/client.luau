@@ -1,0 +1,82 @@
+-- XEL framework (https://github.com/xel-framework/xel). Copyright (c) the XEL authors. LGPL-3.0-or-later: see LICENSE.
+-- The only one who can repair a car is the game of its driver. The server asks, this does
+-- it and says how it went. The answer is a word the server knows.
+
+local able = type(car) == "table" and type(car.repair) == "function" and type(car.health) == "function"
+
+-- The car stays where it is while it is worked on: the engine is held off here, and nextm_core keeps
+-- the keys from the game. The server ends that; `till` is for when its word never comes.
+local till = nil
+
+local function hold(seconds: number?)
+	local before = till ~= nil
+	till = seconds and now() + seconds or nil
+	if before and not till and type(car) == "table" and type(car.engine) == "function" then
+		car.engine() -- lets go: they may start it again
+	end
+end
+
+net.on("nextm_repair:hold", function(seconds)
+	hold(type(seconds) == "number" and math.clamp(seconds, 1, 120) or nil)
+end)
+
+-- Asked on every frame, as nextm_fuel does: the platform has one hold for all resources.
+on("tick", function()
+	if not till then
+		return
+	end
+	if now() >= till or (type(car) == "table" and type(car.engine) == "function" and not car.engine(false)) then
+		hold(nil)
+	end
+end)
+
+net.on("nextm_repair:do", function(id, action)
+	local said = "cant"
+	if not able then
+		said = "old"
+	else
+		local state = car.health()
+		if not state then
+			said = "noCar" -- on foot, or it is a wreck
+		elseif action == "look" then
+			said = if state.body >= 0.999 and state.parts == 0 then "whole" else "ok"
+		elseif action == "repair" then
+			local ok, why = car.repair()
+			if ok then
+				said = "ok"
+			elseif type(why) == "string" and why:find("not damaged", 1, true) then
+				said = "whole"
+			elseif type(why) == "string" and why:find("Stop the car", 1, true) then
+				said = "moving"
+			end
+		end
+	end
+	local state = able and car.health()
+	net.emit("nextm_repair:done", id, said, state and state.body, state and state.parts)
+	if said == "ok" and action == "repair" then
+		set_timeout(1500, function()
+			local now_ = car.health()
+			if now_ then
+				net.emit("nextm_repair:glass", now_.parts)
+			end
+		end)
+	end
+end)
+
+-- Some models have no glass where others do, and the game says it is broken from the start. Told once for each vehicle
+-- one gets into, the server knows which windows of a model were ever seen whole.
+local told = nil
+if able and type(car.model) == "function" then
+	set_interval(2000, function()
+		local model = car.model()
+		if model ~= told then
+			local state = model and car.health()
+			if not model or state then
+				told = model
+			end
+			if state then
+				net.emit("nextm_repair:glass", state.parts)
+			end
+		end
+	end)
+end

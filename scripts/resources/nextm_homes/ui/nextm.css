@@ -1,0 +1,3 @@
+/* NextM, 29 December 2026: what our other pages do. The page itself stays see-through in every frame. */
+html[data-theme] { color-scheme: normal; background: transparent; }
+input, select, textarea, .scroll { color-scheme: dark; }

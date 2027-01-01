@@ -1,0 +1,49 @@
+[package]
+name = "nextm"
+version = "0.5.9"
+edition = "2021"
+description = "NextM"
+license = "GPL-3.0-or-later"
+
+[[bin]]
+name = "nextm"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+sha2 = "0.11"
+flate2 = "1"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+anyhow = "1"
+directories = "6"
+rfd = "0.18"
+ureq = { version = "3", default-features = false, features = ["native-tls", "gzip"] }
+flate2 = "1"
+sha2 = "0.11"
+hex = "0.4"
+ed25519-dalek = { version = "2", default-features = false, features = ["fast"] }
+open = "5"
+unicode-bidi = "0.3"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "ico", "bmp"] }
+pelite = { version = "0.10", default-features = false, features = ["std"] }
+getrandom = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101.0", features = ["Wdk_Graphics_Direct3D", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Display", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+winreg = "0.56"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+codegen-units = 1
+panic = "abort"
+
+[features]
+dev = []
+# Joins the trial server on this PC only.
+trial = []

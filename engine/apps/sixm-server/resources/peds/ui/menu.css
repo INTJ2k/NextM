@@ -1,0 +1,128 @@
+/* FasterMP Night: the shared tokens and parts of every in-game page (F3 menu,
+   chat, roster, F9 console). A resource page can only load its own files, so
+   this block is copied, not linked: it is the same at the top of each page's
+   stylesheet, and changes go to all of them at once (a test checks it). The
+   fonts it names come from fonts.css beside it. Its source is the F8 page
+   (mods/sixm/src/directory/night.css). Sizes in rem follow each page's own scale. */
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;
+  --base:#090b0e;--panel:#111418;--panel2:#161a1f;--line:#292d32;--line2:#3a3f46;
+  --ink:#f6f7f3;--soft:#d6d9de;--dim:#abb0ba;--mute:#7d838d;
+  --pink:#ff3d8b;--button:linear-gradient(112deg,#ff3d8b,#e0286f);--button-hover:linear-gradient(112deg,#ff5c9e,#ff3d8b);--cyan:#ff3d8b;--on-cyan:#ffffff;--amber:#f5c451;--red:#ff7a7a;
+  --display:"Barlow Condensed","Bahnschrift Condensed","Arial Narrow",sans-serif;
+  --text:Inter,"Segoe UI Variable Text","Segoe UI",sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+  --r-key:5px;--r-ctl:8px;--r-win:14px;--lift:0 10px 30px #00000080;--ease:cubic-bezier(.2,0,0,1)}
+::selection{background:var(--cyan);color:var(--on-cyan)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible,:root[data-sixm-input=pad] :is(button,input,select,summary):focus{outline:2px solid var(--cyan);outline-offset:2px}
+/* Kicker: the cyan line above a window's title */
+.kicker{display:flex;align-items:center;gap:.5rem;margin:0;min-width:0;font:700 .875rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);white-space:nowrap}
+.kicker::before{content:"///";font-style:italic;letter-spacing:.06em}
+/* The NextM mark before it: the F8 mark */
+.kicker{min-height:1.125rem;padding-left:1.75rem;background:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%2260%20140%20412%20276%22%20aria-hidden=%22true%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id=%22fastermp-pink%22%20x2=%220%22%20y2=%221%22%3E%20%3Cstop%20stop-color=%22%23ff5965%22%20/%3E%3Cstop%20offset=%22.55%22%20stop-color=%22%23ff0d82%22%20/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23fa008e%22%20/%3E%20%3C/linearGradient%3E%20%3C/defs%3E%20%3Cpath%20fill=%22url%28%23fastermp-pink%29%22%20d=%22M72%20395%20194%20152H466L407%20202%20259%20204%20237%20239H399L350%20289H220L177%20352Z%22%20/%3E%20%3Cpath%20fill=%22%23ff3d8b%22%20d=%22M69%20402%20184%20359%20223%20302%20363%20296%20352%20306%20236%20323%20195%20380Z%22%20/%3E%20%3C/svg%3E") left center/1.25rem auto no-repeat}
+/* Window title and key figures: condensed italic caps */
+.display{margin:0;font:italic 700 1.75rem/1 var(--display);text-transform:uppercase;letter-spacing:.01em;color:var(--ink)}
+.figure{font:italic 800 1.5rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink)}
+/* Keycap */
+kbd{display:inline-grid;place-items:center;min-width:1.375rem;height:1.375rem;padding:0 .375rem;border:1px solid var(--line2);border-bottom-width:2px;border-radius:var(--r-key);background:var(--panel);color:var(--soft);font:500 .75rem/1 var(--text);white-space:nowrap}
+kbd.pad{padding:0;border-radius:50%}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+/* ---- End of the shared block ---- */
+
+/* F3 menu: a window on the right, under the FPS counter and the join notices */
+:root{--top:clamp(7rem,22vh,14rem);font-size:16px}
+body{margin:0;background:transparent;color:var(--ink);font:400 .875rem/1.25rem var(--text);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+p,h1,h2{margin:0}
+.panel:focus{outline:0}
+.panel{width:min(20rem,calc(50vw - 2rem));margin:var(--top) 1.25rem 1.25rem auto;max-height:calc(100vh - var(--top) - 1.25rem);display:flex;flex-direction:column;background:#090b0ef5;border:1px solid var(--line);border-radius:var(--r-win);box-shadow:var(--lift);overflow:hidden;animation:appear .12s var(--ease)}
+@keyframes appear{from{opacity:0;transform:translateY(4px)}}
+
+/* Header: kicker, title, what the page holds; back and close as quiet buttons */
+header{display:flex;align-items:flex-start;gap:.5rem;padding:.75rem .75rem .75rem 1rem;border-bottom:1px solid var(--line)}
+.heading{flex:1;min-width:0;display:flex;flex-direction:column;gap:.25rem}
+header:has(#back:not([hidden])){padding-left:.625rem}
+#eyebrow:empty{display:none}
+h1{font:italic 700 1.625rem/1 var(--display);text-transform:uppercase;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#description{color:var(--dim);font-size:.75rem;line-height:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button,select,input[type=range]{cursor:pointer}
+header button{flex:none;display:grid;place-items:center;width:2rem;height:2rem;padding:0;border:0;border-radius:var(--r-ctl);background:none;color:var(--dim);transition:background-color .12s var(--ease),color .12s var(--ease)}
+header button svg{width:1.125rem;height:1.125rem}
+header button:hover{background:var(--panel2);color:var(--ink)}
+
+/* Rows: dense, 36 tall; the chosen one is a step lighter with a cyan bar on its left edge */
+#rows{display:flex;flex-direction:column;gap:.125rem;overflow:auto;min-height:0;padding:.5rem;scroll-padding:.5rem;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.row{position:relative;flex:none;display:flex;align-items:center;gap:.75rem;width:100%;min-height:2.25rem;padding:.25rem .5rem;border:0;border-radius:var(--r-ctl);background:none;color:var(--ink);text-align:left;font-weight:500;transition:background-color .12s var(--ease)}
+.row .name{flex:1;min-width:0;overflow-wrap:anywhere}
+.row strong{font-weight:inherit}
+.row small{display:block;margin-top:.0625rem;color:var(--dim);font-size:.75rem;line-height:1rem;font-weight:400}
+.row .side{flex:none;max-width:45%;color:var(--dim);font-size:.75rem;font-weight:400}
+.row .side.more::after{content:"";display:inline-block;width:.375rem;height:.375rem;margin:0 .25rem 0 .5rem;border:solid var(--mute);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);vertical-align:.08em}
+button.row:hover:not(:disabled),button.row:focus,div.row:focus-within{background:var(--panel2)}
+button.row:focus::before,div.row:focus-within::before{content:"";position:absolute;left:0;top:.5rem;bottom:.5rem;width:2px;border-radius:1px;background:var(--cyan)}
+#rows .row:focus,:root[data-sixm-input=pad] #rows .row:focus{outline:0}
+button.row:focus .side{color:var(--ink)}
+button.row:focus .side.more::after{border-color:var(--ink)}
+button.row:active:not(:disabled){background:var(--line)}
+/* A toggle's On/Off is drawn as a switch; the row's aria-pressed carries the state. */
+.kind-toggle .side{position:relative;width:2.25rem;height:1.25rem;max-width:none;border-radius:.625rem;background:var(--line2);overflow:hidden;text-indent:-99rem;transition:background-color .15s var(--ease)}
+.kind-toggle .side::after{content:"";position:absolute;left:2px;top:2px;width:1rem;height:1rem;border-radius:50%;background:var(--dim);transition:transform .15s var(--ease),background-color .15s var(--ease)}
+.kind-toggle .side.on{background:var(--soft)}
+.kind-toggle .side.on::after{background:var(--base);transform:translateX(1rem)}
+[data-disabled=true]{opacity:.45;cursor:default}
+.kind-section{width:auto;min-height:0;margin:0;padding:.5rem .5rem .25rem;color:var(--dim);font-size:.75rem;line-height:1rem;font-weight:500}
+.kind-section:not(:first-child){margin:.25rem -.5rem 0;padding:.75rem 1rem .25rem;border-top:1px solid var(--line)}
+.kind-info{color:var(--dim)}
+
+/* Controls in a row: 36 tall, panel and hairline */
+.field{display:flex;align-items:center;justify-content:flex-end;gap:.5rem;min-width:0}
+.slider{width:45%}
+.text-field{width:60%}
+input[type=range]{width:100%;min-width:0;accent-color:var(--soft)}
+output{min-width:3ch;text-align:right;color:var(--dim);font-size:.8125rem}
+select,input:not([type=range]),.field button{height:2rem;padding:0 .75rem;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--panel);font-size:.8125rem;font-weight:400}
+select{max-width:52%;appearance:none;padding-right:2rem;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23abb0ba' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right .625rem center/.875rem}
+option{background:var(--base);color:var(--ink)}
+input::placeholder{color:var(--mute)}
+.text-field input{width:100%;min-width:0}
+.field button{font-weight:500;transition:border-color .12s var(--ease),background-color .12s var(--ease)}
+.field button:hover:not(:disabled){border-color:var(--line2);background:var(--panel2)}
+:is(select,input:not([type=range])):focus{outline:0;border-color:var(--dim)}
+
+/* Footer: one-line notice, then the keys */
+footer{display:flex;flex-direction:column;gap:.5rem;padding:.75rem 1rem;border-top:1px solid var(--line);color:var(--mute);font-size:.75rem;line-height:1rem}
+#status{display:flex;align-items:center;gap:.5rem;color:var(--soft);font-size:.75rem;line-height:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status::before{content:"";flex:none;width:.375rem;height:.375rem;border-radius:50%;background:var(--dim)}
+#status:empty{display:none}
+.hints{display:flex;flex-wrap:wrap;gap:.5rem .75rem;white-space:nowrap}
+.hints span{display:inline-flex;align-items:center;gap:.25rem}
+.hints kbd:last-of-type{margin-right:.25rem}
+@media(min-width:1600px){:root{font-size:clamp(16px,.95vw,36px)}}
+.panel[data-large=yes]{width:min(24rem,calc(50vw - 2rem))}
+.panel[data-large=yes] .row{font-size:1rem;line-height:1.5rem}
+.panel[data-large=yes] :is(.side,small,#description,#status,output,.kind-section){font-size:.9375rem;line-height:1.375rem}
+.panel[data-large=yes] footer{font-size:.875rem;line-height:1.25rem}
+
+/* Match chat.css: below the chat viewport instead of beside it. */
+@media(max-width:640px){
+  :root{--top:60vh}
+  .panel,.panel[data-large=yes]{width:calc(100vw - 2.5rem)}
+}
+/* In a short viewport, let the entire menu scroll. Fixed chrome must
+   not consume all the space before the user reaches the first row. */
+@media(max-height:540px){
+  :root{--top:22vh}
+  .panel{overflow-y:auto;overscroll-behavior:contain}
+  .panel>*{flex:none}
+  #rows{overflow:visible}
+}
+@media(max-height:540px) and (max-width:640px){
+  :root{--top:60vh}
+}
+
+/* NextM look */
+main{border-top:3px solid #ff3d8b}
+:root{--accent-strong:#ff3d8b}
+::selection{background:#ff3d8b;color:#fff}

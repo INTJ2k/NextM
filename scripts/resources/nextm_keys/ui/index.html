@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NextM lock</title>
+<link rel="stylesheet" href="pick.css">
+</head>
+<body>
+<main id="lock" hidden>
+  <svg viewBox="-120 -110 240 220" aria-hidden="true">
+    <path class="way" d="M-49 85A98 98 0 0 1 -49 -85"/>
+    <path class="give" d="M-49 85A98 98 0 0 1 -49 -85" pathLength="1"/>
+    <path class="way" d="M49 85A98 98 0 0 0 49 -85"/>
+    <path class="hold" d="M49 85A98 98 0 0 0 49 -85" pathLength="1"/>
+    <g class="core"><circle class="ring" r="27"/><circle class="dot" cy="-13" r="9.500"/></g>
+  </svg>
+  <div class="time"><i></i></div>
+  <div class="keys"><kbd>Mouse</kbd><span id="feel"></span><kbd>Esc</kbd><span id="stop"></span></div>
+</main>
+<script src="pick.js"></script>
+</body>
+</html>

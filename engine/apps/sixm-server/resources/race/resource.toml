@@ -1,0 +1,5 @@
+description = "Car races between players: checkpoints, a synced countdown and finish order; /race"
+version = "1.5"
+server_scripts = ["races.luau", "server.luau"]
+client_scripts = ["client.luau"]
+models = ["models/race_ring.model.json"]

@@ -1,0 +1,4 @@
+description = "Travel to your map marker, a player or a place, and meet friends there"
+version = "1.3"
+client_scripts = ["client.luau"]
+server_scripts = ["server.luau"]

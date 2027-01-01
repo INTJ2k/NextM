@@ -1,0 +1,30 @@
+NextM
+=====
+
+1. Unpack the whole zip into a folder of its own, then open NextM.exe.
+   Blue Windows screen? More info, then Run anyway. It shows because the program is not signed.
+2. Open Port, press Link the port and choose your Vodka exe.
+3. Type your name in Settings, in English letters.
+
+Join a server:     Servers, choose one, Join. A friend's: Servers, then Join by address.
+Host your own:     Host server, type a name, choose who can join, Save & start, then Play here.
+                   Copy the address and send it to a friend. The server runs while NextM is open.
+                   Friends can't get in? Open port 30120 UDP on your router.
+
+Your address is your home's IP: send it only to people you know.
+
+
+NextM بالعربي
+=============
+
+1. فك ضغط الملف كامل في مجلد لحاله، وافتح NextM.exe
+   طلعت شاشة ويندوز الزرقاء؟ More info ثم Run anyway. تطلع لأن البرنامج مو موقّع.
+2. افتح Port ثم Link the port، واختر ملف exe حق Vodka عندك.
+3. اكتب اسمك بالانقليزي من Settings.
+
+تدخل سيرفر:    افتح Servers واختر سيرفر ثم Join. سيرفر خويك: Servers ثم Join by address.
+تسوي سيرفرك:   افتح Host server، اكتب الاسم، اختر مين يدخل، واضغط Save & start ثم Play here.
+               اضغط Copy the address وأرسله لخويك. السيرفر شغال طول ما NextM مفتوح.
+               ما قدروا يدخلون؟ افتح المنفذ 30120 نوع UDP من الراوتر.
+
+عنوانك هو آيبي بيتك، لا ترسله إلا لناس تعرفهم.

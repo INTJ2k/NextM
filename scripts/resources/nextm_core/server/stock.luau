@@ -1,0 +1,57 @@
+-- XEL framework (https://github.com/xel-framework/xel). Copyright (c) the XEL authors. LGPL-3.0-or-later: see LICENSE.
+-- The platform's own resources that fight with NextM. preparer.cmd and tools/install.mjs turn them off
+-- on disk, but a hosting panel runs neither: there they start with the server, and `save` puts a
+-- new player straight into the world, without making a character. With Config.stockOff, NextM stops
+-- those that run, at every start (their resource.toml still starts them); without, it says so.
+
+local STOCK = {
+	{ name = "save", why = "it puts players back where they were with their look, so a new player skips making a character" },
+	{ name = "car", why = "/car gives anyone a free car" },
+	{ name = "peds", why = "F3 gives anyone cars and other looks" },
+	-- Only beside nextm_chat, which takes its place: without it, commands need this chat.
+	{ name = "chat", why = "nextm_chat takes its place, and both would read what players type", beside = "nextm_chat" },
+}
+
+-- No script can list the resources: a running one answers a call to a name it doesn't provide
+-- with "<name> provides no ...", one that isn't with "<name> is not running".
+local function running(name: string): boolean
+	if type(call) ~= "function" then
+		return false
+	end
+	local ok, _, why = pcall(call, name, "nextm_running")
+	return ok and type(why) == "string" and string.find(why, "provides no", 1, true) ~= nil
+end
+
+local said = {} -- with stockOff = false: each is named once a run
+
+local function check()
+	local on = {}
+	for _, s in STOCK do
+		if running(s.name) and (not s.beside or running(s.beside)) then
+			table.insert(on, s)
+		end
+	end
+	if #on == 0 then
+		return
+	end
+	if Config.stockOff ~= false then
+		local names, whys = {}, {}
+		for _, s in on do
+			execute("stop " .. s.name) -- a fixed name, never anything from a player
+			table.insert(names, s.name)
+			table.insert(whys, `{s.name}: {s.why}`)
+		end
+		print(`nextm_core stopped the platform's {table.concat(names, ", ")} ({table.concat(whys, "; ")}). It does so at every start, as their resource.toml still starts them: add autostart = false to it, or turn them off in your panel's list of resources. To keep them running: Config.stockOff = false.`)
+		return
+	end
+	for _, s in on do
+		if not said[s.name] then
+			said[s.name] = true
+			print(`nextm_core: WARNING, the platform's {s.name} is running and fights with NextM: {s.why}. Turn it off: autostart = false in resources/{s.name}/resource.toml, or in your panel's list of resources. Or set Config.stockOff = true and NextM stops it at each start.`)
+		end
+	end
+end
+
+on("resource_started", check)
+-- One started after NextM, by the console or late at start.
+set_interval(10000, check)

@@ -1,0 +1,4 @@
+description = "NextM bag: take somebody's bag, when they can't stop you or don't see you"
+version = "1.1.2"
+server_scripts = ["nextm.luau", "config.luau", "server.luau"]
+client_scripts = ["client.luau"]

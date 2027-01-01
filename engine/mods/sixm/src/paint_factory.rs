@@ -1,0 +1,488 @@
+// Portions ported from GotTwoApples (https://github.com/TideOPL/GotTwoApples), crates/gottwoapples-game/src/vehicle.rs and vehicle/read.rs, by TideOPL, GPL-3.0-or-later.
+//! Read-only diagnostics for vehicle mod components.
+//! Only call on the game/script thread for a locally obtained vehicle GUID, never
+//! from the renderer or while already holding the script-native lock.
+//! Do not use the factory selector byte alone to overwrite any replica's appearance.
+
+use larp_mod_api::Guid;
+
+pub(crate) const RESOLVE: usize = 0x00d3_5050;
+pub(crate) const LOCK: usize = 0x4b40;
+pub(crate) const UNLOCK: usize = 0x04d9_dab0;
+pub(crate) const NATIVE_LOCK: usize = 0x0aad_44e0;
+
+#[cfg_attr(windows, link(name = "kernel32"))]
+unsafe extern "win64" {
+    fn ReadProcessMemory(process: isize, at: *const u8, to: *mut u8, size: usize, got: *mut usize) -> i32;
+}
+
+// Only copies bytes from our own process. A stale/unmapped address is unknown.
+pub(crate) fn bytes<const N: usize>(at: usize) -> Option<[u8; N]> {
+    if at < 0x10000 || at.checked_add(N).is_none() { return None; }
+    let mut out = [0; N];
+    let mut got = 0;
+    let ok = unsafe { ReadProcessMemory(-1, at as *const u8, out.as_mut_ptr(), N, &mut got) };
+    (ok != 0 && got == N).then_some(out)
+}
+pub(crate) fn ptr(at: usize) -> Option<usize> {
+    let p = usize::from_le_bytes(bytes(at)?);
+    (p >= 0x10000).then_some(p)
+}
+pub(crate) fn supported(base: usize) -> bool {
+    let Some(pe) = base.checked_add(0x3c).and_then(bytes::<4>).map(u32::from_le_bytes)
+        .filter(|off| *off <= 0x300).and_then(|off| base.checked_add(off as usize))
+        else { return false; };
+    if bytes::<2>(base) != Some(*b"MZ") || bytes::<4>(pe) != Some(*b"PE\0\0")
+        || bytes::<4>(pe+8) != Some(0x6af7_83d4u32.to_le_bytes())
+        || bytes::<4>(pe+80) != Some(0x0b06_d000u32.to_le_bytes()) { return false; }
+    // Source GUID lookup and component reader; per-instance context mapping;
+    // palette fallback selector load. pool::title independently checks lock pair.
+    [(RESOLVE, [0x56,0x48,0x83,0xec,0x20,0xe8,0x76,0x22]),
+     (0x04e6_8150,[0x89,0xc8,0x25,0,0,0x3e,0,0x3d]),
+     (0x0030_0273,[0x8b,0x8e,0x9c,0,0,0,0xe8,0x42]),
+     (0x01a1_fec0,[0x48,0x83,0xec,0x28,0xe8,0x87,0x82,0x44]),
+     (0x0377_688b,[0x0f,0xb6,0x50,0x51,0xe8,0xdc,0x38,0x98]),
+     (0x04ab_3603,[0xe8,0x48,0x1a,0x28,0xfc,0x48,0x85,0xc0])]
+        .iter().all(|(off, expected)| base.checked_add(*off).and_then(bytes::<8>) == Some(*expected))
+}
+
+pub(super) fn catalog_supported() -> bool {
+    let Some(base) = crate::pool::title() else { return false };
+    supported(base)
+        && base.checked_add(0x04a8_58d0).and_then(bytes::<8>)
+            == Some([0x56, 0x57, 0x48, 0x83, 0xec, 0x28, 0x83, 0x79])
+        && base.checked_add(0x04aa_dd78).and_then(bytes::<8>)
+            == Some([0x41, 0x89, 0x07, 0xb0, 0x01, 0x81, 0xe1, 0xff])
+}
+
+// Mirrors the reads of 0x04e68150 without calling it on a missing ECS table.
+// That getter uses a u32 indexed mapping, then component slot 0x1e.
+fn index_in_map(id: u32, stride: u32) -> Option<usize> {
+    index_in_column(id, stride, 0x1e)
+}
+/// The same mapping for any vehicle ECS column (`0x16` is the visuals one,
+/// read by title+0x4EC8C40 the same way with `+0x160`/`+0x168`).
+pub(crate) fn index_in_column(id: u32, stride: u32, column: u32) -> Option<usize> {
+    if (id & 0x003e_0000) != 0x0004_0000 || stride <= column { return None; }
+    (id & 0x0001_ffff).checked_mul(stride)?.checked_add(column).map(|v| v as usize)
+}
+fn appearance_at(base: usize, entity: usize) -> Option<(u8, Option<u32>)> {
+    // Specific type-2 vehicle render path at 0x00300253, not a shared model.
+    if bytes::<1>(entity.checked_add(0x30)?)? != [2] { return None; }
+    let id = u32::from_le_bytes(bytes(entity.checked_add(0x9c)?)?);
+    let stride = u32::from_le_bytes(bytes(base.checked_add(0x0abb_dfe4)?)?);
+    let map = ptr(base.checked_add(0x0abb_dff0)?)?;
+    let slot = index_in_map(id, stride)?.checked_mul(2)?;
+    let idx = u16::from_le_bytes(bytes(map.checked_add(slot)?)?);
+    if idx == u16::MAX { return None; }
+    let desc = ptr(base.checked_add(0x0abb_e000)?)?;
+    let array = ptr(desc.checked_add(0x1e0)?)?;
+    let size = usize::from_le_bytes(bytes(desc.checked_add(0x1e8)?)?);
+    if size <= 0x61 { return None; }
+    let component = array.checked_add((idx as usize).checked_mul(size)?)?;
+    // 0x01a1fec0 returns component+0x10. The renderer reads context+0x51
+    // ONLY on the factory fallback; an overridden material may ignore this.
+    let selector = bytes::<1>(component.checked_add(0x61)?)?[0];
+    let kit = if size >= 0x2e4 {
+        component.checked_add(0x2e0).and_then(bytes::<4>).map(u32::from_le_bytes)
+            .filter(|v| *v != 0 && *v != u32::MAX)
+    } else { None };
+    Some((selector, kit))
+}
+
+#[repr(C, align(16))]
+pub(crate) struct GuidWords(pub(crate) [u64; 2]);
+
+/// For the F9 paint diagnostic only. Raw 0 and 255 remain visible; neither is
+/// interpreted as a colour. There are no writes, renderer hooks or breakpoints.
+pub(super) fn factory_selector(car: Guid) -> Option<u8> {
+    appearance(car).map(|(selector, _)| selector)
+}
+
+pub(super) fn fitted_kit(car: Guid) -> Option<u32> {
+    appearance(car)?.1
+}
+
+fn appearance(car: Guid) -> Option<(u8, Option<u32>)> {
+    if car.low == 0 { return None; }
+    let base = crate::pool::title()?;
+    if !supported(base) { return None; }
+    let words = GuidWords([car.low, car.high]);
+    // Same native lock and Guid-by-reference resolver used by 0x04a82780 /
+    // 0x04ab35e0. No logging, callbacks, allocation or suspension under lock.
+    unsafe {
+        let lock: extern "win64" fn(usize) = std::mem::transmute(base.checked_add(LOCK)?);
+        let unlock: extern "win64" fn(usize) = std::mem::transmute(base.checked_add(UNLOCK)?);
+        let resolve: extern "win64" fn(*const GuidWords) -> usize = std::mem::transmute(base.checked_add(RESOLVE)?);
+        let token = base.checked_add(NATIVE_LOCK)?;
+        lock(token);
+        let entity = resolve(&words);
+        let result = if entity < 0x10000 { None } else { appearance_at(base, entity) };
+        unlock(token);
+        result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::index_in_map;
+    #[test]
+    fn only_known_vehicle_kind_and_valid_non_overflowing_slot() {
+        assert_eq!(index_in_map(0x40003, 0x40), Some(3 * 0x40 + 0x1e));
+        assert_eq!(index_in_map(0x60003, 0x40), None);
+        assert_eq!(index_in_map(0x40003, 0x1e), None);
+        assert_eq!(index_in_map(0x5ffff, u32::MAX), None);
+    }
+}
+
+
+/// Resolve the receiver's own catalog item to the same metadata field the
+/// vehicle slot reader compares. No opaque network bytes become pointers.
+pub(super) fn catalog_slot(item: u32) -> Option<u32> {
+    let base = crate::pool::title()?;
+    if !catalog_supported() || item == 0 || item == u32::MAX
+        || base.checked_add(0x0124_4e09).and_then(bytes::<8>)
+            != Some([0x49, 0x8b, 0x45, 0x10, 0x8b, 0x48, 0x0c, 0xe8])
+    { return None; }
+    // Only bounded arithmetic and read-only copies under the native lock.
+    unsafe {
+        let lock: extern "win64" fn(usize) = std::mem::transmute(base.checked_add(LOCK)?);
+        let unlock: extern "win64" fn(usize) = std::mem::transmute(base.checked_add(UNLOCK)?);
+        let token = base.checked_add(NATIVE_LOCK)?;
+        lock(token);
+        let result = (|| {
+            let cat = ptr(base.checked_add(0x0ab8_3eb8)?)?;
+            if bytes::<2>(cat.checked_add(0x20)?)? != [1, 0] { return None; }
+            let list = ptr(cat.checked_add(0x18)?)?;
+            let db = ptr(base.checked_add(0x0ab8_3ec0)?)?;
+            let count = u32::from_le_bytes(bytes(cat.checked_add(0x14)?)?) as usize;
+            if count == 0 || count > 1_000_000 { return None; }
+            let (mut lo, mut hi) = (0, count);
+            while lo < hi {
+                let mid = lo + (hi - lo) / 2;
+                let offset = u32::from_le_bytes(bytes(list.checked_add(mid.checked_mul(4)?)?)?) as usize;
+                if offset == 0 { return None; }
+                let entry = db.checked_add(offset)?;
+                let key = u32::from_le_bytes(bytes(entry.checked_add(0x20)?)?);
+                match key.cmp(&item) {
+                    std::cmp::Ordering::Less => lo = mid + 1,
+                    std::cmp::Ordering::Greater => hi = mid,
+                    std::cmp::Ordering::Equal => {
+                        if bytes::<1>(entry.checked_add(0x19)?)? != [1] { return None; }
+                        let metadata = ptr(entry.checked_add(0x10)?)?;
+                        return Some(u32::from_le_bytes(bytes(metadata.checked_add(0x0c)?)?));
+                    }
+                }
+            }
+            None
+        })();
+        unlock(token);
+        result
+    }
+}
+
+pub(super) fn writer_supported() -> bool {
+    let Some(base) = crate::pool::title() else { return false };
+    catalog_supported()
+        && base.checked_add(0x04ab_e032).and_then(bytes::<8>)
+            == Some([0xe8, 0x19, 0xa1, 0x3a, 0, 0x48, 0x89, 0xc1])
+        && base.checked_add(0x04a7_e3ba).and_then(bytes::<8>)
+            == Some([0x8b, 0x50, 0x10, 0xc5, 0xf8, 0x29, 0x01, 0xe8])
+}
+
+/// `true` when `code`, read at address `at`, holds a `call rel32` or
+/// `jmp rel32` to `target`.
+pub(super) fn branches_to(code: &[u8], at: usize, target: usize) -> bool {
+    code.windows(5).enumerate().any(|(i, w)| {
+        let rel = i32::from_le_bytes([w[1], w[2], w[3], w[4]]) as isize;
+        matches!(w[0], 0xe8 | 0xe9)
+            && at
+                .checked_add(i + 5)
+                .and_then(|next| next.checked_add_signed(rel))
+                == Some(target)
+    })
+}
+
+/// Whether `_REMOVE_MOD_ITEM_FROM_VEHICLE` (handler title+0x4A8CF40) reaches
+/// the remover that was read on the supported image: the handler branches to the
+/// worker +0x4AA5360, which fetches the mod component (+0x4E68150) and jumps
+/// to +0x3D1E200, the routine the preset apply (+0x3815BE0) already calls to
+/// take items off. Only on the image the mod component reader was verified on.
+pub(super) fn remover_supported() -> bool {
+    static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let Some(base) = crate::pool::title() else {
+        return false;
+    };
+    *OK.get_or_init(|| {
+        let at = |rva: usize| base.checked_add(rva);
+        let handler = at(0x04a8_cf40);
+        let worker = at(0x04aa_5360);
+        let (Some(handler), Some(worker), Some(comp), Some(remover)) =
+            (handler, worker, at(0x04e6_8150), at(0x03d1_e200))
+        else {
+            return false;
+        };
+        looks_supported()
+            && bytes::<0x80>(handler).is_some_and(|c| branches_to(&c, handler, worker))
+            && bytes::<0x60>(worker)
+                .is_some_and(|c| branches_to(&c, worker, comp) && branches_to(&c, worker, remover))
+    })
+}
+
+/// Verified entity and `CVehicleModComp` (ECS column `0x1E`) offsets.
+/// Confidence: high — verified statically against the supported image
+/// via `0x04e6_8150` (`get_veh_mod_comp`), `0x0124_4dc0` (`get_veh_mod_by_cat`), `0x04ab_04a0`
+/// (`_GET_MOD_ITEMS_ON_VEHICLE`), and `0x0381_5be0` (preset apply).
+const OFF_ENTITY_MODEL_INFO: usize = 0x20;
+const OFF_ENTITY_DRAW_HANDLER: usize = 0x28;
+const OFF_ENTITY_TYPE: usize = 0x30;
+const OFF_ENTITY_ID: usize = 0x9c;
+const OFF_VEH_CLASS_BYTE: usize = 0xfa;
+const OFF_MODEL_INFO_VEH_TYPE: usize = 0x1dc;
+const OFF_MOD_COMP_KIT: usize = 0x2e0;
+const OFF_MOD_COMP_PRESET: usize = 0x2e4;
+const OFF_MOD_COMP_COUNT: usize = 0x304;
+const OFF_MOD_COMP_ARR: usize = 0x308;
+const MOD_COMP_MIN_SIZE: usize = 0x310;
+const OFF_MOD_ITEM_DEF: usize = 0x10;
+const OFF_MOD_ITEM_HASH: usize = 0x20;
+const OFF_MOD_DEF_SLOT: usize = 0x0c;
+const MAX_RAW_MOD_ITEMS: usize = 256;
+
+/// Pure classification gate matching `CVehicleModelInfo + 0x1DC` (`Car = 0`,
+/// `Quad = 2`, `Motorcycle = 7`) and `CVehicle + 0xFA` (`<= 6` road/bike).
+/// Aircraft, boats, trains, bicycles, and unknown classes return `false` so
+/// road-only mod components are never touched on non-road vehicles.
+pub(super) const fn is_road_or_bike_raw(veh_type: Option<u8>, class_byte: Option<u8>) -> bool {
+    matches!(veh_type, Some(0 | 2 | 7)) && matches!(class_byte, Some(c) if c <= 6)
+}
+
+/// Read-only snapshot of a live vehicle's readiness and `CVehicleModComp` state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct ModCompSnapshot {
+    pub road_or_bike: bool,
+    pub has_draw_handler: bool,
+    pub comp: usize,
+    pub kit: u32,
+    pub preset: u32,
+    pub parts: Vec<(u32, u32)>,
+    pub parts_complete: bool,
+}
+
+/// Whether this running image matches the verified `CVehicleModComp`
+/// reader and item-slot metadata layout (`0x04e6_8150` + `0x0124_4e09`).
+pub(super) fn looks_supported() -> bool {
+    let Some(base) = crate::pool::title() else { return false };
+    supported(base)
+        && base.checked_add(0x0124_4e09).and_then(bytes::<8>)
+            == Some([0x49, 0x8b, 0x45, 0x10, 0x8b, 0x48, 0x0c, 0xe8])
+}
+
+/// Whether the preset worker (title+0x3815BE0) is the one that was read: it
+/// checks the hash and the car's model against the preset catalog itself.
+pub(super) fn preset_supported() -> bool {
+    let Some(base) = crate::pool::title() else { return false };
+    base.checked_add(0x0381_5be0).and_then(bytes::<16>)
+        == Some([0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x78])
+        && base.checked_add(0x04ab_d8e0).and_then(bytes::<8>)
+            == Some([0x56, 0x48, 0x83, 0xec, 0x30, 0x48, 0x8b, 0x01])
+}
+
+struct RawModRead {
+    road_or_bike: bool,
+    has_draw_handler: bool,
+    comp: usize,
+    kit: u32,
+    preset: u32,
+    count: usize,
+}
+
+fn read_mod_comp_at(
+    base: usize,
+    entity: usize,
+    out_parts: &mut [(u32, u32); MAX_RAW_MOD_ITEMS],
+) -> Option<RawModRead> {
+    if bytes::<1>(entity.checked_add(OFF_ENTITY_TYPE)?)? != [2] {
+        return None;
+    }
+    let class_byte = bytes::<1>(entity.checked_add(OFF_VEH_CLASS_BYTE)?)?[0];
+    let veh_type = ptr(entity.checked_add(OFF_ENTITY_MODEL_INFO)?)
+        .and_then(|mi| mi.checked_add(OFF_MODEL_INFO_VEH_TYPE))
+        .and_then(bytes::<1>)
+        .map(|b| b[0]);
+    let has_draw_handler = ptr(entity.checked_add(OFF_ENTITY_DRAW_HANDLER)?).is_some();
+    let road_or_bike = is_road_or_bike_raw(veh_type, Some(class_byte));
+    if !road_or_bike {
+        return Some(RawModRead {
+            road_or_bike: false,
+            has_draw_handler,
+            comp: 0,
+            kit: 0,
+            preset: 0,
+            count: 0,
+        });
+    }
+
+    let id = u32::from_le_bytes(bytes(entity.checked_add(OFF_ENTITY_ID)?)?);
+    let stride = u32::from_le_bytes(bytes(base.checked_add(0x0abb_dfe4)?)?);
+    let map = ptr(base.checked_add(0x0abb_dff0)?)?;
+    let Some(slot) = index_in_map(id, stride).and_then(|s| s.checked_mul(2)) else {
+        return Some(RawModRead {
+            road_or_bike: true,
+            has_draw_handler,
+            comp: 0,
+            kit: 0,
+            preset: 0,
+            count: 0,
+        });
+    };
+    let idx = u16::from_le_bytes(bytes(map.checked_add(slot)?)?);
+    if idx == u16::MAX {
+        return Some(RawModRead {
+            road_or_bike: true,
+            has_draw_handler,
+            comp: 0,
+            kit: 0,
+            preset: 0,
+            count: 0,
+        });
+    }
+    let desc = ptr(base.checked_add(0x0abb_e000)?)?;
+    let array = ptr(desc.checked_add(0x1e0)?)?;
+    let size = usize::from_le_bytes(bytes(desc.checked_add(0x1e8)?)?);
+    if size < MOD_COMP_MIN_SIZE {
+        return Some(RawModRead {
+            road_or_bike: true,
+            has_draw_handler,
+            comp: 0,
+            kit: 0,
+            preset: 0,
+            count: 0,
+        });
+    }
+    let comp = array.checked_add((idx as usize).checked_mul(size)?)?;
+    let kit = u32::from_le_bytes(bytes(comp.checked_add(OFF_MOD_COMP_KIT)?)?);
+    let preset = u32::from_le_bytes(bytes(comp.checked_add(OFF_MOD_COMP_PRESET)?)?);
+    let raw_count = u32::from_le_bytes(bytes(comp.checked_add(OFF_MOD_COMP_COUNT)?)?) as usize;
+    if raw_count > MAX_RAW_MOD_ITEMS {
+        return None;
+    }
+    let mut written = 0usize;
+    if raw_count > 0 {
+        let arr = ptr(comp.checked_add(OFF_MOD_COMP_ARR)?)?;
+        for i in 0..raw_count {
+            let Some(item) = arr.checked_add(i * 8).and_then(ptr) else {
+                continue;
+            };
+            let Some(hash) = item
+                .checked_add(OFF_MOD_ITEM_HASH)
+                .and_then(bytes::<4>)
+                .map(u32::from_le_bytes)
+                .filter(|&h| h != 0)
+            else {
+                continue;
+            };
+            let slot_hash = item
+                .checked_add(OFF_MOD_ITEM_DEF)
+                .and_then(ptr)
+                .and_then(|def| def.checked_add(OFF_MOD_DEF_SLOT))
+                .and_then(bytes::<4>)
+                .map(u32::from_le_bytes)
+                .unwrap_or(0);
+            out_parts[written] = (slot_hash, hash);
+            written += 1;
+        }
+    }
+    Some(RawModRead {
+        road_or_bike: true,
+        has_draw_handler,
+        comp,
+        kit,
+        preset,
+        count: written,
+    })
+}
+
+/// Reads readiness flags and `CVehicleModComp` (kit, preset, fitted `(slot, item)`
+/// parts) for `car` without allocating under the title's native lock.
+pub(super) fn inspect_mod_comp(car: Guid) -> Option<ModCompSnapshot> {
+    if car.low == 0 {
+        return None;
+    }
+    let base = crate::pool::title()?;
+    if !looks_supported() {
+        return None;
+    }
+    let words = GuidWords([car.low, car.high]);
+    let mut stack_parts = [(0u32, 0u32); MAX_RAW_MOD_ITEMS];
+    // Same native lock and Guid-by-reference resolver as `appearance`.
+    // Zero heap allocation, logging, or callbacks under lock.
+    let raw = unsafe {
+        let lock: extern "win64" fn(usize) = std::mem::transmute(base.checked_add(LOCK)?);
+        let unlock: extern "win64" fn(usize) = std::mem::transmute(base.checked_add(UNLOCK)?);
+        let resolve: extern "win64" fn(*const GuidWords) -> usize =
+            std::mem::transmute(base.checked_add(RESOLVE)?);
+        let token = base.checked_add(NATIVE_LOCK)?;
+        lock(token);
+        let entity = resolve(&words);
+        let result = if entity < 0x10000 {
+            None
+        } else {
+            read_mod_comp_at(base, entity, &mut stack_parts)
+        };
+        unlock(token);
+        result
+    }?;
+    let (parts, parts_complete) =
+        larp_net::order_vehicle_looks_parts(stack_parts[..raw.count].iter().copied());
+    Some(ModCompSnapshot {
+        road_or_bike: raw.road_or_bike,
+        has_draw_handler: raw.has_draw_handler,
+        comp: raw.comp,
+        kit: raw.kit,
+        preset: raw.preset,
+        parts,
+        parts_complete,
+    })
+}
+
+#[cfg(test)]
+mod looks_class_tests {
+    use super::is_road_or_bike_raw;
+
+    #[test]
+    fn a_branch_is_found_only_at_its_exact_target() {
+        let at = 0x1000_0000usize;
+        // mov; call +0x20 (from 0x1000_0008); jmp -0x10 (from 0x1000_000d).
+        let code = [
+            0x48, 0x89, 0xc1, 0xe8, 0x20, 0, 0, 0, 0xe9, 0xf0, 0xff, 0xff, 0xff, 0xc3,
+        ];
+        assert!(super::branches_to(&code, at, at + 8 + 0x20));
+        assert!(super::branches_to(&code, at, at + 0x0d - 0x10));
+        assert!(!super::branches_to(&code, at, at + 8 + 0x21));
+        assert!(
+            !super::branches_to(&code[..7], at, at + 8 + 0x20),
+            "cut off"
+        );
+        assert!(!super::branches_to(&[0x90; 16], at, at));
+    }
+
+    #[test]
+    fn road_and_bike_gate_rejects_aircraft_boats_and_unknown_classes() {
+        for vt in [0u8, 2, 7] {
+            for cls in 0..=6u8 {
+                assert!(is_road_or_bike_raw(Some(vt), Some(cls)), "vt={vt} cls={cls}");
+            }
+            assert!(!is_road_or_bike_raw(Some(vt), Some(7)));
+            assert!(!is_road_or_bike_raw(Some(vt), None));
+        }
+        // Planes, helis, blimps, boats, bicycles, trains, unknown.
+        for vt in [1u8, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 99] {
+            assert!(!is_road_or_bike_raw(Some(vt), Some(0)));
+            assert!(!is_road_or_bike_raw(Some(vt), Some(15)));
+            assert!(!is_road_or_bike_raw(Some(vt), None));
+        }
+        assert!(!is_road_or_bike_raw(None, Some(0)));
+        assert!(!is_road_or_bike_raw(None, None));
+    }
+}

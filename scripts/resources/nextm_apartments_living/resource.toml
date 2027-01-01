@@ -1,0 +1,8 @@
+description = "NextM Apartments: rooms of the flat (living, bath). Belongs to nextm_apartments"
+version = "1.0.0"
+# Made by NextM\tools\flat\build.mjs. On its own because one resource may send a game 6 MB of pictures at most.
+maps = ["maps/flat.map.json"]
+models = [
+    "models/flat_living.model.json",
+    "models/flat_bath.model.json",
+]

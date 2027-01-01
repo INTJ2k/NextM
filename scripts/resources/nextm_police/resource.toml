@@ -1,0 +1,14 @@
+description = "NextM police: the officer's device with calls, wanted people and citations, and the panic button"
+version = "1.1.0"
+dependencies = ["nextm_core"]
+server_scripts = ["nextm.luau", "config.luau", "server.luau"]
+client_scripts = ["nextm.luau", "config.luau", "client.luau"]
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/police.css",
+    "ui/police.js",
+    "ui/fonts/BarlowCondensed-ExtraBoldItalic.ttf",
+    "ui/fonts/barlow-condensed-600.woff2",
+    "ui/fonts/Barlow-Regular.ttf",
+]

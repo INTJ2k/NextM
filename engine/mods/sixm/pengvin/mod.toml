@@ -1,0 +1,9 @@
+name = "FasterMP"
+description = "Multiplayer for the free-roam world: join FasterMP servers from PengVIn."
+author = "FasterMP"
+library = "libsixm.so"
+# pengvin_mod_entry with the overlay, mouse and programs tables.
+abi = "1.4"
+# fastermp-link, the program beside libsixm.so, reaches the servers; the
+# title itself stays offline.
+network = true

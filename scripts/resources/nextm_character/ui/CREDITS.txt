@@ -1,0 +1,10 @@
+The character screen of NextM.
+
+- The page follows coderadev's illenium-appearance (https://github.com/coderadev/illenium-appearance, MIT),
+  after illenium-appearance by iLLeniumStudios (MIT).
+- Names of the pieces (names.js): Modmee Character Editor (https://github.com/Modmee/modmee-character-editor,
+  GPL-3.0-or-later), from VISE by letilav0 and ACDevkit/Kerosene (MIT, LICENSE-Kerosene.txt).
+- Icons: Lucide (ISC).
+- Fonts: Oswald, Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont), and
+  Bebas Neue, Copyright 2010 by Dharma Type. Both under the SIL Open Font License 1.1
+  (its text is in fonts/barlow-condensed-OFL.txt).

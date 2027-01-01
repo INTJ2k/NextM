@@ -1,0 +1,195 @@
+{
+ "schema": [
+  "CREATE TABLE nextm_accounts(\n\t\t\tcitizenid TEXT NOT NULL,\n\t\t\taccount TEXT NOT NULL,\n\t\t\tbalance INTEGER NOT NULL CHECK(balance >= 0),\n\t\t\tPRIMARY KEY(citizenid, account))",
+  "CREATE TABLE nextm_characters(\n\t\t\tid INTEGER PRIMARY KEY,\n\t\t\tuser_id INTEGER NOT NULL,\n\t\t\tcitizenid TEXT NOT NULL UNIQUE,\n\t\t\tfirstname TEXT NOT NULL,\n\t\t\tlastname TEXT NOT NULL,\n\t\t\tdob TEXT NOT NULL,\n\t\t\tsex TEXT NOT NULL,\n\t\t\tnationality TEXT NOT NULL,\n\t\t\tmodel TEXT,\n\t\t\tjob TEXT NOT NULL,\n\t\t\tjob_grade INTEGER NOT NULL,\n\t\t\ton_duty INTEGER NOT NULL,\n\t\t\tgang TEXT NOT NULL,\n\t\t\tgang_grade INTEGER NOT NULL,\n\t\t\tx REAL, y REAL, z REAL,\n\t\t\tmetadata TEXT NOT NULL,\n\t\t\tcreated_at INTEGER NOT NULL,\n\t\t\tlast_played INTEGER,\n\t\t\tdeleted_at INTEGER, preset TEXT)",
+  "CREATE TABLE nextm_inventories(\n\t\t\tid TEXT PRIMARY KEY,\n\t\t\titems TEXT NOT NULL,\n\t\t\tupdated_at INTEGER NOT NULL)",
+  "CREATE TABLE nextm_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+  "CREATE TABLE nextm_places(\n\t\t\tid INTEGER PRIMARY KEY,\n\t\t\ttype TEXT NOT NULL,\n\t\t\tname TEXT NOT NULL,\n\t\t\tlabel TEXT NOT NULL,\n\t\t\tx REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL,\n\t\t\theading REAL NOT NULL DEFAULT 0,\n\t\t\tdata TEXT NOT NULL,\n\t\t\tcreated_at INTEGER NOT NULL,\n\t\t\tUNIQUE(type, name))",
+  "CREATE TABLE nextm_societies(\n\t\t\tname TEXT PRIMARY KEY,\n\t\t\tbalance INTEGER NOT NULL CHECK(balance >= 0))",
+  "CREATE TABLE nextm_transactions(\n\t\t\tid TEXT PRIMARY KEY,\n\t\t\tholder TEXT NOT NULL,\n\t\t\taccount TEXT NOT NULL,\n\t\t\tdelta INTEGER NOT NULL,\n\t\t\tbalance INTEGER NOT NULL,\n\t\t\treason TEXT NOT NULL,\n\t\t\tsource TEXT NOT NULL,\n\t\t\tat INTEGER NOT NULL)",
+  "CREATE TABLE nextm_users(\n\t\t\tid INTEGER PRIMARY KEY,\n\t\t\tlicense TEXT NOT NULL UNIQUE,\n\t\t\tname TEXT NOT NULL,\n\t\t\tstaff TEXT NOT NULL DEFAULT 'user',\n\t\t\tcreated_at INTEGER NOT NULL,\n\t\t\tlast_seen INTEGER NOT NULL)",
+  "CREATE TABLE nextm_vehicles(\n\t\t\tid INTEGER PRIMARY KEY,\n\t\t\tplate TEXT NOT NULL UNIQUE,\n\t\t\tcitizenid TEXT NOT NULL,\n\t\t\tmodel TEXT NOT NULL,\n\t\t\tlabel TEXT NOT NULL,\n\t\t\tgarage TEXT NOT NULL,\n\t\t\tstate TEXT NOT NULL CHECK(state IN ('stored', 'out', 'impound')),\n\t\t\tfee INTEGER NOT NULL DEFAULT 0,\n\t\t\tnote TEXT,\n\t\t\tcreated_at INTEGER NOT NULL, looks TEXT, odometer REAL NOT NULL DEFAULT 0)",
+  "CREATE INDEX nextm_characters_gang ON nextm_characters(gang)",
+  "CREATE INDEX nextm_characters_job ON nextm_characters(job)",
+  "CREATE INDEX nextm_characters_user ON nextm_characters(user_id)",
+  "CREATE INDEX nextm_transactions_at ON nextm_transactions(at)",
+  "CREATE INDEX nextm_transactions_holder ON nextm_transactions(holder, at)",
+  "CREATE INDEX nextm_vehicles_owner ON nextm_vehicles(citizenid)"
+ ],
+ "meta": [
+  {
+   "key": "schema",
+   "value": "6"
+  }
+ ],
+ "places": [
+  {
+   "id": 1,
+   "type": "dealership",
+   "name": "1",
+   "label": "",
+   "x": -570.6030883789062,
+   "y": 1422.979736328125,
+   "z": 3.1021268367767334,
+   "heading": 44.36309814453125,
+   "data": "{}",
+   "created_at": 0
+  },
+  {
+   "id": 3,
+   "type": "garage",
+   "name": "1",
+   "label": "",
+   "x": -576.6416625976562,
+   "y": 1416.595458984375,
+   "z": 3.211327314376831,
+   "heading": 45.59164810180664,
+   "data": "{\"job\":\"cardealer\"}",
+   "created_at": 0
+  },
+  {
+   "id": 4,
+   "type": "vehiclespawn",
+   "name": "1",
+   "label": "",
+   "x": -576.6416625976562,
+   "y": 1416.595458984375,
+   "z": 3.211327314376831,
+   "heading": 45.59164810180664,
+   "data": "{}",
+   "created_at": 0
+  },
+  {
+   "id": 5,
+   "type": "garage",
+   "name": "2",
+   "label": "",
+   "x": -573.1183471679688,
+   "y": 1419.7503662109375,
+   "z": 3.1504340171813965,
+   "heading": 44.97838592529297,
+   "data": "{\"job\":\"cardealer\"}",
+   "created_at": 0
+  },
+  {
+   "id": 6,
+   "type": "vehiclespawn",
+   "name": "2",
+   "label": "",
+   "x": -573.1183471679688,
+   "y": 1419.7503662109375,
+   "z": 3.1504340171813965,
+   "heading": 44.97838592529297,
+   "data": "{}",
+   "created_at": 0
+  },
+  {
+   "id": 7,
+   "type": "garage",
+   "name": "3",
+   "label": "",
+   "x": -576.9603881835938,
+   "y": 1421.685791015625,
+   "z": 2.540200710296631,
+   "heading": 131.58135986328125,
+   "data": "{}",
+   "created_at": 0
+  },
+  {
+   "id": 8,
+   "type": "atm",
+   "name": "1",
+   "label": "",
+   "x": -500.30859375,
+   "y": 1506.1610107421875,
+   "z": 3.052828788757324,
+   "heading": 312.42413330078125,
+   "data": "{}",
+   "created_at": 0
+  },
+  {
+   "id": 9,
+   "type": "bank",
+   "name": "1",
+   "label": "",
+   "x": -596.9329223632812,
+   "y": -302.6602783203125,
+   "z": 3.443854331970215,
+   "heading": 45.11836624145508,
+   "data": "{}",
+   "created_at": 0
+  },
+  {
+   "id": 10,
+   "type": "shop",
+   "name": "1",
+   "label": "Gun shop",
+   "x": -1217.9449462890625,
+   "y": 129.22125244140625,
+   "z": 1.0833766460418701,
+   "heading": 350.35418701171875,
+   "data": "{\"icon\":\"blip_store_gun\",\"stock\":\"guns\"}",
+   "created_at": 0
+  },
+  {
+   "id": 11,
+   "type": "repair_shop",
+   "name": "workshop",
+   "label": "Workshop",
+   "x": -870.13525390625,
+   "y": 975.6978759765625,
+   "z": 2.413691759109497,
+   "heading": 0,
+   "data": "{}",
+   "created_at": 0
+  },
+  {
+   "id": 14,
+   "type": "atm",
+   "name": "2",
+   "label": "",
+   "x": -313.5592041015625,
+   "y": 263.7831726074219,
+   "z": 3.356283187866211,
+   "heading": 142.6853790283203,
+   "data": "{}",
+   "created_at": 0
+  },
+  {
+   "id": 15,
+   "type": "apartment",
+   "name": "starter",
+   "label": "",
+   "x": -379.9,
+   "y": 1183.7,
+   "z": 4,
+   "heading": 0,
+   "data": "{}",
+   "created_at": 0
+  },
+  {
+   "id": 16,
+   "type": "apartment",
+   "name": "archipelago",
+   "label": "Archipelago Apartments",
+   "x": -472.10302734375,
+   "y": 1149.691162109375,
+   "z": 6.527060031890869,
+   "heading": 0,
+   "data": "{}",
+   "created_at": 0
+  },
+  {
+   "id": 17,
+   "type": "atm",
+   "name": "3",
+   "label": "",
+   "x": -451.26904296875,
+   "y": 1154.0390625,
+   "z": 6.1525983810424805,
+   "heading": 275.2158508300781,
+   "data": "{}",
+   "created_at": 0
+  }
+ ]
+}

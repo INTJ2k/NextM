@@ -1,0 +1,6 @@
+description = "NextM Online: jobs, wallet, dealer, garage and daily progression"
+version = "1.7"
+server_scripts = ["config.luau", "prices.luau", "cars.luau", "server.luau", "jobs.luau", "garage.luau", "game.luau"]
+client_scripts = ["client.luau", "pumps.luau"]
+ui_page = "ui/index.html"
+files = ["ui/index.html", "ui/rank.css", "ui/rank.js"]

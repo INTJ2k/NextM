@@ -1,0 +1,18 @@
+description = "NextM jobs: duty, police and ambulance work, dispatch"
+version = "1.2.0"
+server_scripts = [
+    "nextm.luau",
+    "config.luau",
+    "common.luau",
+    "duty.luau",
+    "police.luau",
+    "armoury.luau",
+    "fleet.luau",
+    "medical.luau",
+    "seats.luau",
+    "escort.luau",
+    "dispatch.luau",
+    "alerts.luau",
+    "jobmenu.luau",
+]
+client_scripts = ["nextm.luau", "client.luau", "client_alerts.luau"]

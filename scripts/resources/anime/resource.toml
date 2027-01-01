@@ -1,0 +1,10 @@
+# /anime: a window to browse the game's animations (its scenarios, and clips
+# by dictionary and name), play one on your own character framed by a camera,
+# and copy the line of script that plays it, to pick animations for emotes
+# and jobs. Settings (who may use it, the language): config.luau.
+description = "Animation viewer: /anime, /anime stop, /anime <dict> <clip>"
+version = "1.0.1"
+server_scripts = ["config.luau", "lang.luau", "server.luau"]
+client_scripts = ["config.luau", "lang.luau", "client.luau"]
+ui_page = "ui/index.html"
+files = ["scenarios.txt", "clips.txt", "ui/index.html", "ui/anime.css", "ui/anime.js"]

@@ -1,0 +1,4 @@
+description = "NextM doors: garages, gates and doors that open with the key, or are locked for a job, a gang, an item or a code"
+version = "1.0.0"
+server_scripts = ["nextm.luau", "config.luau", "doors.luau", "server.luau"]
+client_scripts = ["client.luau"]

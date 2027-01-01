@@ -1,0 +1,74 @@
+-- XEL framework (https://github.com/xel-framework/xel). Copyright (c) the XEL authors. LGPL-3.0-or-later: see LICENSE.
+-- Items. weight in grams. stack = false: one per slot (for things with their own
+-- history). use: what the core does when a player uses it:
+--   hunger / thirst: added to the need      health = true: full health
+--   armour: a vest that takes that much damage (up to 100) before the health does
+--   weapon: puts that weapon in hand (a name from config/weapons.luau)
+--   ammo: goes into the gun in the hand (a name from config/guns.luau)
+--   anim: the gesture meanwhile (a name from config/anims.luau)
+--   ms: how long using it takes, with a bar (food and drink: as long as their gesture)
+--   keep = true: not used up
+-- holds = { slots, maxWeight }: a bag. What is in it has its own room, opens beside the pockets, and goes where the bag
+-- goes. One for each person, and none inside another.
+-- For anything else, NextM.registerUsableItem("name", function(player, item) ... end).
+-- Another resource can add items with NextM.registerItem(name, {...}) in the same shape.
+
+Config.items = {
+	-- Food and drink
+	bread = { label = "Bread", weight = 250, description = "A soft roll.", use = { hunger = 20 } },
+	sandwich = { label = "Cuban sandwich", weight = 350, description = "Ham, cheese, pickles, pressed flat.", use = { anim = "sandwich", hunger = 40 } },
+	burger = { label = "Burger", weight = 350, description = "Still warm.", use = { anim = "burger", hunger = 45 } },
+	orange = { label = "Orange", weight = 180, description = "Local.", use = { hunger = 8, thirst = 10 } },
+	water = { label = "Water", weight = 500, description = "Half a litre.", use = { thirst = 35 } },
+	cola = { label = "Cola", weight = 350, description = "Cold can.", use = { anim = "can", thirst = 25 } },
+	coffee = { label = "Coffee", weight = 250, description = "Short and strong.", use = { anim = "coffee", thirst = 15 } },
+
+	-- Everyday
+	phone = { label = "Phone", weight = 190, description = "Cracked in one corner.", stack = false },
+	-- Phones that look different in the hand: a phone resource can make the one carried the one
+	-- that comes out (the platform's phone.model). Each works as a phone like the plain one.
+	phone_pro = { label = "Pro Phone", weight = 200, description = "Black and silver.", stack = false },
+	phone_classic = { label = "Classic Phone", weight = 180, description = "Black, with a home button.", stack = false },
+	phone_edge = { label = "Edge Phone", weight = 190, description = "All screen, a camera hole in the glass.", stack = false },
+	phone_slim = { label = "Slim Phone", weight = 170, description = "Long and thin.", stack = false },
+	phone_blue = { label = "Blue Phone", weight = 190, description = "Blue-grey.", stack = false },
+	idcard = { label = "ID card", weight = 10, description = "State identification.", stack = false },
+	lighter = { label = "Lighter", weight = 20 },
+	radio = { label = "Radio", weight = 400, description = "Short range.", stack = false },
+	lockpick = { label = "Lockpick", weight = 60 },
+	rope = { label = "Rope", weight = 900 },
+	duffelbag = { label = "Duffel bag", weight = 900, description = "Room for a lot more. Others can take it.", holds = { slots = 40, maxWeight = 50000 } },
+
+	-- Care
+	bandage = { label = "Bandage", weight = 80, description = "Dresses a wound and stops the bleeding." },
+	medkit = { label = "First aid kit", weight = 900, description = "Full health, and every wound treated.", use = { health = true, ms = 5000 } },
+	armour = { label = "Body armour", weight = 3000, description = "Takes the hits before you do.", use = { armour = 100, anim = "vest", ms = 5000 } },
+	defib = { label = "Defibrillator", weight = 2500, description = "For paramedics.", stack = false },
+
+	-- Work
+	repairkit = { label = "Repair kit", weight = 2500 },
+	handcuffs = { label = "Handcuffs", weight = 300 },
+	evidencebag = { label = "Evidence bag", weight = 20 },
+	fish = { label = "Fish", weight = 800 },
+	scrap = { label = "Scrap metal", weight = 1000 },
+
+	-- Trouble
+	weed = { label = "Weed", weight = 5 },
+	coke = { label = "Coke", weight = 5 },
+	goldwatch = { label = "Gold watch", weight = 150 },
+
+	-- Weapons and tools in hand. One per slot, each with a serial number. The guns and their rounds are in guns.luau.
+	bat = { label = "Baseball bat", weight = 900, stack = false, use = { weapon = "bat", keep = true } },
+	golfclub = { label = "Golf club", weight = 450, stack = false, use = { weapon = "golf-club", keep = true } },
+	sledgehammer = { label = "Sledgehammer", weight = 4500, stack = false, use = { weapon = "sledgehammer", keep = true } },
+	machete = { label = "Machete", weight = 700, stack = false, use = { weapon = "machete", keep = true } },
+	knife = { label = "Hunting knife", weight = 300, stack = false, use = { weapon = "hunting-knife", keep = true } },
+	crowbar = { label = "Crowbar", weight = 1800, stack = false, use = { weapon = "crowbar", keep = true } },
+	molotov = { label = "Molotov", weight = 700, use = { weapon = "molotov" } },
+	stickybomb = { label = "Sticky bomb", weight = 900, use = { weapon = "sticky-bomb" } },
+	grenade = { label = "Frag grenade", weight = 400, use = { weapon = "frag-grenade" } },
+	flashbang = { label = "Flash grenade", weight = 300, use = { weapon = "flash-grenade" } },
+	flashlight = { label = "Flashlight", weight = 350, stack = false, use = { weapon = "flashlight", keep = true } },
+	binoculars = { label = "Binoculars", weight = 600, stack = false, use = { weapon = "binoculars", keep = true } },
+	fishingrod = { label = "Fishing rod", weight = 800, stack = false, use = { weapon = "fishing-rod", keep = true } },
+}

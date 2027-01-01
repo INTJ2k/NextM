@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "objects": [
+  {
+   "model": "flat_bed",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": false,
+   "frozen": true,
+   "distance": 60
+  }
+ ]
+}

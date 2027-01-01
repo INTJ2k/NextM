@@ -1,0 +1,5 @@
+description = "NextM injuries: where somebody is hurt, bleeding, what it does to them, and dressing it"
+version = "1.0.0"
+dependencies = ["nextm_core"]
+server_scripts = ["nextm.luau", "config.luau", "bones.luau", "server.luau"]
+client_scripts = ["nextm.luau", "config.luau", "client.luau"]

@@ -1,0 +1,4 @@
+description = "NextM hold: the phone and the radio in the hand, and /hold to fit them there"
+version = "1.0.0"
+server_scripts = ["nextm.luau", "config.luau", "server.luau"]
+client_scripts = ["nextm.luau", "config.luau", "client.luau"]

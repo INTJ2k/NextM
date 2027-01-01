@@ -1,0 +1,6 @@
+description = "Live player roster: Backtick, RB + D-pad Down, or /roster"
+version = "1.8"
+server_scripts = ["server.luau"]
+client_scripts = ["client.luau"]
+ui_page = "ui/index.html"
+files = ["ui/index.html", "ui/fonts.css", "ui/OFL-BarlowCondensed.txt", "ui/OFL-Inter.txt", "ui/roster.css", "ui/roster.js"]

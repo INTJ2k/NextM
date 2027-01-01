@@ -1,0 +1,18 @@
+description = "NextM phone: a number for everyone, calls, messages and apps"
+version = "1.2.1"
+server_scripts = ["nextm.luau", "config.luau", "server.luau"]
+client_scripts = ["nextm.luau", "config.luau", "client.luau"]
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/phone.css",
+    "ui/icons.js",
+    "ui/phone.js",
+    "ui/apps.js",
+    "ui/ring.ogg",
+    "ui/tone.ogg",
+    "ui/note.ogg",
+    "ui/fonts/BarlowCondensed-ExtraBoldItalic.ttf",
+    "ui/fonts/barlow-condensed-600.woff2",
+    "ui/fonts/Barlow-Regular.ttf",
+]

@@ -1,0 +1,17 @@
+{
+  "discord": null,
+  "support": null,
+  "news": [
+    {
+      "date": "2027-01-01",
+      "ar": {
+        "title": "نيكست ام مفتوح",
+        "text": "الكود كامل للكل: اللانشر والسيرفر والسكربتات."
+      },
+      "en": {
+        "title": "NextM is open",
+        "text": "The whole code is out: the launcher, the server and the scripts."
+      }
+    }
+  ]
+}

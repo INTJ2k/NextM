@@ -1,0 +1,14 @@
+description = "NextM weather: the time and the weather for everyone, with a page for staff. /weather, /time"
+version = "1.0.0"
+dependencies = ["nextm_core"]
+server_scripts = ["nextm.luau", "config.luau", "server.luau"]
+client_scripts = ["nextm.luau", "client.luau"]
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/weather.css",
+    "ui/weather.js",
+    "ui/fonts/BarlowCondensed-ExtraBoldItalic.ttf",
+    "ui/fonts/barlow-condensed-600.woff2",
+    "ui/fonts/Barlow-Regular.ttf",
+]

@@ -1,0 +1,15 @@
+description = "NextM driving school: the theory test, and a driving test for cars, motorbikes and trucks"
+version = "1.1.2"
+server_scripts = ["nextm.luau", "config.luau", "questions.luau", "server.luau"]
+client_scripts = ["nextm.luau", "client.luau"]
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/school.css",
+    "ui/school.js",
+    "ui/pictures.js",
+    "ui/fonts/barlow-condensed-600.woff2",
+    "ui/fonts/barlow-condensed-600-ext.woff2",
+    "ui/fonts/barlow-condensed-700.woff2",
+    "ui/fonts/barlow-condensed-700-ext.woff2",
+]

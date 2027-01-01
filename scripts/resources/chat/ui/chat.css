@@ -1,0 +1,46 @@
+/* Separate WebViews: reserve the left half for chat, the right for F3. */
+#chat{position:fixed;top:clamp(7rem,22vh,14rem);left:1.25rem;width:min(36rem,calc(50vw - 2rem));font-size:clamp(13px,1.05vw,16px)}
+/* The log: a quiet glass of the base colour, the text kept readable over the game */
+#history{max-height:30vh;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 1px 2px #000;display:flex;flex-direction:column;gap:2px;padding:.5rem .75rem;background:#090b0ea6;border:1px solid #292d3299;border-radius:var(--r-win);line-height:1.4}
+#history:empty{display:none}
+/* Private messages: a 2px lime mark at the start of the line */
+#history .private{position:relative;padding-left:.625rem}
+#history .private::before{content:"";position:absolute;left:0;top:.2em;bottom:.2em;width:2px;border-radius:1px;background:var(--lime)}
+/* The composer: a window, Send is its one lime button */
+#compose{margin-top:.5rem;padding:.5rem;background:#090b0ef5;border:1px solid var(--line);border-radius:var(--r-win);box-shadow:var(--lift)}
+.entry{display:flex;align-items:center;gap:.5rem}
+.entry input{flex:1;min-width:0;height:2.25rem;padding:0 .5rem;color:var(--ink);caret-color:var(--lime);background:transparent;border:1px solid transparent;border-radius:var(--r-ctl);font:inherit}
+.entry input::placeholder{color:var(--mute)}
+.entry input:focus{outline:0}
+.entry button{display:inline-flex;align-items:center;gap:.5rem;height:2.25rem;padding:0 1rem;border:0;border-radius:var(--r-ctl);font-size:.875em;font-weight:500;cursor:pointer;transition:background-color .12s var(--ease),color .12s var(--ease)}
+#send{background:var(--lime);color:var(--on-lime)}
+#send:hover{background:var(--lime2)}
+#close{padding:0 .5rem 0 .75rem;background:transparent;color:var(--dim)}
+#close:hover{background:var(--panel2);color:var(--ink)}
+/* Compact screens: stack above F3, scrolling history before the composer. */
+@media(max-width:640px){
+  #chat{top:22vh;width:calc(100vw - 2.5rem);max-height:35vh;display:flex;flex-direction:column;overflow:auto}
+  #history{min-height:0;flex:1 1 auto}
+  #compose{flex:none}
+  .entry button{padding:0 .5rem}
+  #close kbd{display:none}
+}
+/* Command suggestions: the first is the one Tab takes, marked as chosen */
+#suggestions{list-style:none;margin:.5rem 0 0;padding:.5rem 0 0;border-top:1px solid var(--line);color:var(--dim);font-size:.8125em}
+#suggestions:empty{display:none}
+#suggestions li{position:relative;padding:.3rem .625rem;border-radius:var(--r-ctl);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#suggestions li:first-child{background:var(--panel2);color:var(--ink)}
+#suggestions li:first-child::before{content:"";position:absolute;left:0;top:.3rem;bottom:.3rem;width:2px;border-radius:1px;background:var(--lime)}
+/* One-line notice with its state dot */
+#chat-status{display:flex;align-items:center;gap:.5rem;margin:.5rem .5rem .25rem;color:var(--soft);font-size:.8125em}
+#chat-status::before{content:"";flex:none;width:.375rem;height:.375rem;border-radius:50%;background:var(--red)}
+#chat-status:empty{display:none}
+:root[data-sixm-input=pad] .entry input:focus{border-color:var(--line2)}
+.chat-hints{display:none;justify-content:flex-end;gap:1rem;margin:.5rem .5rem .25rem;color:var(--mute);font-size:.75em}
+.chat-hints span{display:inline-flex;align-items:center;gap:.375rem}
+:root[data-sixm-input=pad] .chat-hints{display:flex}
+
+/* NextM look */
+main{border-top:3px solid #ff3d8b}
+:root{--accent-strong:#ff3d8b}
+::selection{background:#ff3d8b;color:#fff}

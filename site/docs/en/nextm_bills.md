@@ -1,0 +1,125 @@
+# nextm_bills
+
+Bills between people: a mechanic, a doctor or a car dealer writes one, the customer pays now or later, and the money goes
+to the company.
+
+A car dealer selling a vehicle uses the dealership's own bill instead: see
+[`nextm_shops`](/docs/nextm_shops#sales-by-a-car-dealer).
+
+1. On duty and next to the customer, `/bill` opens a form: who, how much, what for.
+2. The customer sees it at once and pays, keeps it for later, or refuses. No answer within a minute is a no.
+3. A bill kept for later stays in `/bills` until it is paid or cancelled, also through restarts. It can also be paid in the
+   **Pay Up** app of [`nextm_phone`](/docs/nextm_phone#pay-up) and at the bank, with [`nextm_banking`](/docs/nextm_banking).
+
+In the [job menu](/docs/core-jobmenu) (F5), every job of `Config.jobs` has **Give a bill**: the same form, for the
+nearest person, without the "who". Not the police by default (`menu = false`): they have **Fine** there, and `/bill` still
+works for them.
+
+A fine that is paid on the spot is still [`/fine`](/docs/nextm_jobs#fine). A bill by the police is for someone who has to pay and
+can't, or won't, right now: they can't refuse it. A citation from the police device ([`nextm_police`](/docs/nextm_police)) is
+such a bill.
+
+## Commands
+
+### /bill
+
+```text
+/bill
+```
+
+Opens the form. The people within `reach` are in its list.
+
+**Who may:** jobs in `Config.jobs`, on duty, from their `grade`
+
+### /bills
+
+```text
+/bills
+```
+
+Your unpaid bills, to pay in cash or by bank, from anywhere. Those who wrote bills see the unpaid ones there too, and can
+cancel them. The boss sees and cancels those of the whole company.
+
+**Who may:** everyone
+
+## Configuration
+
+`resources/nextm_bills/config.luau`. After a change: `restart nextm_bills`.
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| `locale` | string | `nil` | `nil`: the language of `nextm_core`. Or one of `Config.text`: `"en"`, `"fr"`, or one you add |
+| `reach` | number | `4` | Metres between the two people |
+| `min` | number | `1` | The smallest bill |
+| `length` | number | `40` | Characters of what it is for |
+| `accounts` | list | `{ "cash", "bank" }` | What a bill can be paid from |
+| `shareAccount` | string | `"bank"` | Where the writer's share goes |
+| `wait` | number | `60` | Seconds someone has to answer |
+| `pause` | number | `15` | Seconds between two bills by the same person |
+| `refusedPause` | number | `300` | Seconds before the same person can bill someone who said no |
+| `open` | number | `3` | Unpaid bills one person can have from one company |
+| `written` | number | `20` | Unpaid bills one person can have written |
+| `keepDays` | number | `60` | An unpaid bill is forgotten after that many days, at a start of the resource. `0`: never |
+| `Config.jobs` | table | ambulance, mechanic, taxi, cardealer, police | Who writes bills (below) |
+| `Config.text` | table | | Every text players read, by language |
+
+### Config.jobs
+
+```lua
+Config.jobs.mechanic = { max = 10000, share = 20 }
+```
+
+| In a job | What it does |
+|---|---|
+| `max` | The largest bill |
+| `grade` | The lowest grade that may write one. `0` if you leave it out |
+| `share` | Percent of it for who wrote it, the rest stays with the company. `0` if you leave it out |
+| `refuse` | `false`: nobody can refuse it. It counts before they see it, so leaving the server doesn't help |
+| `menu` | `false`: no **Give a bill** in that job's [job menu](/docs/core-jobmenu); `/bill` still works. `false` for the police by default |
+
+The name is the job's in [`config/jobs.luau`](/docs/core-config-jobs), and the job needs `society = true`.
+
+## Good to know
+
+- Nobody is made to pay: an unpaid bill is a debt and nothing more. What follows is up to your players.
+- The share is paid when the bill is, also to someone who is away by then.
+- Someone who has left the company can't see or cancel its bills any more. Its boss can.
+- If the server is killed while someone pays, the bill shows "Being paid" after the start, until the journal of the core
+  has been looked at: some 15 seconds. Nobody pays twice.
+- A paid or cancelled bill is deleted. The payment is in the transactions of the person and of the company, with the bill's
+  number. A cancelled one is a line in the console.
+
+## For scripts
+
+All of it on the server. What a character has to pay:
+
+```lua
+local list = call("nextm_bills", "of", player.citizenid)
+for _, bill in list or {} do
+	print(bill.id, bill.label, bill.issuer, bill.amount, bill.time)
+end
+```
+
+A bill that can't be refused, from the company of the one who writes it:
+
+```lua
+on("nextm_bills:issued", function(ticket, id)
+	print(ticket, id) -- id: the bill's number, or false when it wasn't written
+end)
+
+emit("nextm_bills:issue", "tow-1", { to = target.source, by = player.source, amount = 250, what = "Towing" })
+```
+
+The first word is a ticket of your own: the answer bears it. The writer's job must be in `Config.jobs`, with `society = true`,
+and the amount between `min` and the job's `max`. Grade, duty and distance are **not** checked here: check them first.
+
+| Event | What it does |
+|---|---|
+| `nextm_bills:settle` | You send it: `(source, id, account, ticket)`. Pays a bill of that player from `"cash"` or `"bank"` |
+| `nextm_bills:done` | The answer: `(ticket, paid, why)`. `why` is words for the player |
+| `nextm_bills:closed` | Sent when a bill is over: `(id, how)`, with `how` `"paid"`, `"cancelled"` or `"expired"` (forgotten after `keepDays`, only told to who asks with `nextm_bills:check`) |
+| `nextm_bills:check` | Send it with a list of bill numbers: each that is no bill any more is answered with `nextm_bills:closed` and `"expired"` |
+| `nextm_bills:ready` | Sent when the bills have been read after a start |
+
+To ask for money on the spot without a bill, use [`player:confirm`](/docs/core-interface#confirm) and
+[`NextM.society.deposit`](/docs/core-server-functions#societydeposit).

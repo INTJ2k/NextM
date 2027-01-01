@@ -1,0 +1,20 @@
+| Name | Hash |
+|---|---|
+| `a_f_x_aa_criminalcity_mixed_mixed_mid_00` | `3bb7cae8b80323bc` |
+| `a_f_x_aa_criminalcitycrime_mixed_mixed_mid_00` | `1a3f9b3a2c2f3a52` |
+| `a_f_x_aa_criminalrural_mixed_mixed_mid_00` | `c92f3bf3e3366b87` |
+| `a_m_x_aa_criminalcity_casual_mixed_mid_00` | `f469f100a0c99134` |
+| `a_m_x_aa_criminalcitycrime_casual_mixed_mid_00` | `bda922ea28c10a17` |
+| `a_m_x_aa_criminalrural_casual_mixed_mid_00` | `cfeb96b30b150631` |
+| `a_m_y_aa_criminalinnercity_casual_mixed_low_00` | `be87b459db325423` |
+| `a_m_y_aa_criminalscammer_casual_mixed_low_00` | `0abf9989288b26df` |
+| `con_deal_aprt_f_00` | `b2c35d9b5484d598` |
+| `csc_stu_party_m_01` | `1ebd53119afb0251` |
+| `ie_smgrb_robbers_m_00` | `7ebca5597624f4f0` |
+| `m_int_priso_drivers_m_00` | `a95f31a5842783ec` |
+| `m_int_priso_f_00` | `a902c049b4973b6d` |
+| `m_int_priso_m_00` | `19431ba83d4db6e4` |
+| `m_int_priso_m_01` | `8a569c76cedac478` |
+| `m_int_prolo_f_00` | `5efd6b64796d1101` |
+| `s_f_x_aa_prisoner_00` | `55ae3168add0c2f3` |
+| `s_m_x_aa_prisoner_00` | `90fa3d768d81e7a5` |

@@ -1,0 +1,48 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/sixm-server", "mods/sixm", "mods/sixm-host", "mods/larp-freemode"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+larp-mod-api = { path = "crates/larp-mod-api" }
+larp-core = { path = "crates/larp-core" }
+larp-pe = { path = "crates/larp-pe" }
+larp-loader = { path = "crates/larp-loader" }
+larp-game = { path = "crates/larp-game" }
+larp-tracy = { path = "crates/larp-tracy" }
+anyhow = "1.0.104"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+object = { version = "0.41.0", default-features = false, features = ["read_core", "pe", "coff", "archive", "std"] }
+windows-sys = "0.61.2"
+windows = "0.62.2"
+windows-core = "0.62.2"
+blake3 = "1.8.7"
+iced-x86 = { version = "1.22.0", default-features = false, features = ["std", "decoder", "instr_info"] }
+thiserror = "2.0.21"
+clap = { version = "4.6.9", features = ["derive"] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+type_complexity = "allow"
+needless_range_loop = "allow"
+collapsible_match = "allow"
+manual_clamp = "allow"
+undocumented_unsafe_blocks = "allow"
+
+# Released binaries carry no debug info or symbols, which would hold the
+# builder's paths. Build releases with the home folder mapped too
+# (RUSTFLAGS=--remap-path-prefix=<home>=~); package.ps1 checks.
+[profile.release]
+debug = false
+strip = true

@@ -1,0 +1,4 @@
+description = "NextM delivery: parcels to carry, for anyone"
+version = "1.1.2"
+server_scripts = ["nextm.luau", "config.luau", "server.luau"]
+client_scripts = ["nextm.luau", "client.luau"]

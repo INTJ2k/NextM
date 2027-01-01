@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NextM police</title>
+<link rel="stylesheet" href="police.css">
+</head>
+<body>
+<!-- Filled in by police.js. What comes from the server goes in as text, never as markup. -->
+<main id="device" hidden>
+  <header>
+    <div class="brand"><b id="unit"></b><span id="who"></span></div>
+    <span id="duty"></span>
+    <button id="panic" data-act="panic"><svg viewBox="0 0 24 24"><path d="M12 3 2.500 20h19zM12 9.500v5M12 17.300v.2"/></svg>Panic</button>
+    <button id="shut" data-act="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <nav id="tabs"></nav>
+  <section id="body"></section>
+  <p id="note" role="status"></p>
+</main>
+<script src="police.js"></script>
+</body>
+</html>

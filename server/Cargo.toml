@@ -1,0 +1,30 @@
+[package]
+name = "nextm-server"
+version = "0.5.7"
+edition = "2021"
+description = "NextM Server"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+anyhow = "1"
+ed25519-dalek = { version = "2", default-features = false, features = ["fast"] }
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+codegen-units = 1
+panic = "abort"
+
+[features]
+# Without a hub of your own, leave this as it is.
+default = ["private"]
+# Lists on, and updates from, the hub on this PC only.
+trial = []
+# To hand to a friend: plays with anyone who has the code, and asks no hub for updates or a list.
+private = []

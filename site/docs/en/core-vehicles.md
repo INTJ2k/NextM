@@ -1,0 +1,365 @@
+# Vehicles
+
+NextM keeps the papers of every vehicle someone owns: whose it is, its plate, where it is. The game's own
+cars, those of the street, have no papers.
+
+[`nextm_garage`](/docs/nextm_garage) and [`nextm_shops`](/docs/nextm_shops) are built on this page. You
+need it only to write something of your own.
+
+## How it works
+
+A vehicle is in one of three states:
+
+| `state` | |
+|---|---|
+| `stored` | In a garage, under the garage's name |
+| `out` | In the world |
+| `impound` | In the impound, with a fee |
+
+- One vehicle at a time for each person. When they take another one out, the one before goes back to its garage
+  by itself, if it is empty.
+- Whoever took a vehicle out answers for it. When they leave the server, it goes where
+  [`vehicles.onLeave`](/docs/core-config-main#vehicles) says, once nobody is in it any more.
+- After a restart of the server or of `nextm_core`, nothing is out.
+- The game never takes a car from under somebody. One that is removed with people in it stays, for them alone, until
+  they get out. That is why NextM puts them down beside it first.
+- Plates are in the papers only. The game doesn't show them on the car.
+
+## Papers
+
+What these functions return: `{id, plate, citizenid, model, label, garage, state, fee, note, odometer, object, position}`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | number | Its number, for the functions below |
+| `plate` | string | Its plate |
+| `citizenid` | string | Its owner |
+| `model` | string | The model's hash, in hex |
+| `label` | string | Its name |
+| `garage` | string | The name of the garage it waits in, or last waited in |
+| `state` | string | See above |
+| `fee` | number | What the impound asks |
+| `note` | string | Why it is in the impound |
+| `odometer` | number | How far it has gone, in metres, as the server saw its drivers go |
+| `object` | number | While it is out: its number in the shared world |
+| `position` | `{x, y, z}` | While it is out: where somebody last sat in it |
+
+A player's own vehicles, and new ones: [`player:getVehicles`](/docs/core-server-player#getvehicles),
+[`player:giveVehicle`](/docs/core-server-player#givevehicle), [`player:buyVehicle`](/docs/core-server-player#buyvehicle).
+
+## Functions
+
+### vehicles.get
+
+```luau
+NextM.vehicles.get(id: number): (Vehicle?, string?)
+```
+
+Waits. The papers of a vehicle.
+
+**Parameters**
+
+- `id`: `number`. Its number
+
+**Returns**
+
+- The papers, or `nil` and a reason
+
+**Reasons:** `not_found`
+
+**Example**
+
+```lua
+NextM.registerCommand("vehicle", {
+	permission = "command.vehicle",
+	args = { { name = "number", type = "int", min = 1 } },
+}, function(ctx, args)
+	local vehicle = NextM.vehicles.get(args.number)
+	ctx.reply(vehicle and vehicle.label .. ": " .. vehicle.state or "No such vehicle.")
+end)
+```
+
+### vehicles.byPlate
+
+```luau
+NextM.vehicles.byPlate(plate: string): (Vehicle?, string?)
+```
+
+Waits. The papers of a plate.
+
+**Parameters**
+
+- `plate`: `string`. Capitals don't matter
+
+**Returns**
+
+- The papers, or `nil` and a reason
+
+**Reasons:** `not_found`
+
+**Example**
+
+```lua
+NextM.registerCommand("whose", {
+	permission = "command.whose",
+	args = { { name = "plate", type = "text" } },
+}, function(ctx, args)
+	local vehicle = NextM.vehicles.byPlate(args.plate)
+	local owner = vehicle and NextM.getCharacter(vehicle.citizenid)
+	ctx.reply(owner and owner.fullname or "Nobody's.")
+end)
+```
+
+### vehicles.takeOut
+
+```luau
+NextM.vehicles.takeOut(player: Player, id: number, options: TakeOutOptions?): (Vehicle?, string?)
+```
+
+Waits. Brings a stored vehicle out near a player.
+
+It doesn't check that the vehicle is theirs: you do.
+
+**Parameters**
+
+- `player`: `Player`. Who gets it
+- `id`: `number`. Its number
+- `options`: `table?`. `at`: a point `{x, y, z}` within 150 metres of the player. Without it, the vehicle
+  appears in front of them. `heading`: with `at`, the way it faces, in degrees (0 north, 90 west). Or `spots`: a list of
+  `{at, heading}`, of which the first free one is used; `no_space` when none is. A spot is free with nobody standing
+  there and no vehicle the core knows of left there
+
+**Returns**
+
+- The papers, with `object`, or `nil` and a reason
+
+**Reasons:** `already_out`, `impounded`, `too_many_out`, `no_space`, `not_found`, `offline`
+
+`too_many_out`: somebody sits in the vehicle this player took out before. An empty one is put away by itself.
+
+**Example**
+
+```lua
+NextM.registerCommand("mycar", { playersOnly = true }, function(ctx)
+	local mine = ctx.player:getVehicles()
+	if not mine or not mine[1] then
+		return ctx.reply("You have no vehicle.")
+	end
+	local car, reason = NextM.vehicles.takeOut(ctx.player, mine[1].id)
+	ctx.reply(car and car.label .. " is here." or "No: " .. reason)
+end)
+```
+
+### vehicles.store
+
+```luau
+NextM.vehicles.store(player: Player, garage: string, id: number?): (Vehicle?, string?)
+```
+
+Waits. Puts away a vehicle. It doesn't check that the vehicle is theirs.
+
+- **At the wheel**: everyone in it is put down beside it, and it goes at once.
+  [`vehicleStored`](/docs/core-server-events#vehiclestored) fires.
+- **On foot**, with its number: an empty one within 30 metres goes at once.
+
+**Parameters**
+
+- `player`: `Player`. Who is at the wheel, or beside it
+- `garage`: `string`. The name of the garage
+- `id`: `number?`. Only this vehicle. Needed on foot. Give it too when you looked at the vehicle before: they may
+  have changed cars since
+
+**Returns**
+
+- The papers, or `nil` and a reason
+
+**Reasons:** `not_in_vehicle`, `not_owned`, `not_driver`, `occupied`, `too_far`
+
+`not_owned`: that car has no papers, or isn't the one you gave the number of.
+
+**Example**
+
+```lua
+NextM.registerPlaceType("carpark", { label = "Car park", prompt = "Leave your car" }, function(player, place)
+	local car, reason = NextM.vehicles.store(player, place.name)
+	player:notify(car and car.label .. " is being parked." or "No: " .. reason)
+end)
+
+NextM.on("vehicleStored", function(player, vehicle)
+	player:notify(vehicle.label .. " is parked.")
+end)
+```
+
+### vehicles.recall
+
+```luau
+NextM.vehicles.recall(id: number, garage: string?): (Vehicle?, string?)
+```
+
+Waits. Brings in one that is out, wherever it stands. Whoever is in it is put down by the game.
+
+**Parameters**
+
+- `id`: `number`. Its number
+- `garage`: `string?`. The garage it goes to. Without it, the last one
+
+**Returns**
+
+- The papers, or `nil` and a reason
+
+**Reasons:** `not_out`, `not_found`
+
+**Example**
+
+```lua
+NextM.registerCommand("towall", { permission = "command.towall" }, function(ctx)
+	for _, player in NextM.getPlayers() do
+		for _, vehicle in player:getVehicles() or {} do
+			if vehicle.state == "out" then
+				NextM.vehicles.recall(vehicle.id)
+			end
+		end
+	end
+end)
+```
+
+### To another garage
+
+A stored vehicle goes from one garage to another by the core's own name for it. It asks for the owner too, so that nobody else's
+is moved. Waits.
+
+```lua
+NextM.registerCommand("movecar", {
+	playersOnly = true,
+	args = { { name = "number", type = "int", min = 1 }, { name = "garage", type = "text" } },
+}, function(ctx, args)
+	local car, reason = NextM.call("vehicle.move", args.number, args.garage, ctx.player.citizenid)
+	ctx.reply(car and car.label .. " is at " .. car.garage or "No: " .. reason)
+end)
+```
+
+**Reasons:** `not_found`, `not_owned`, `not_stored`
+
+### vehicles.impound
+
+```luau
+NextM.vehicles.impound(id: number, fee: number?, reason: string?): (Vehicle?, string?)
+```
+
+Waits. To the impound, whether it was out or stored.
+
+**Parameters**
+
+- `id`: `number`. Its number
+- `fee`: `number?`. What getting it back costs. Without it, `vehicles.impoundFee`
+- `reason`: `string?`. Shown to the owner
+
+**Returns**
+
+- The papers, or `nil` and a reason
+
+**Reasons:** `not_found`
+
+**Example**
+
+```lua
+NextM.on("vehicleLeft", function(player, vehicle)
+	if player:isNear({ x = 0, y = 0, z = 10 }, 15) then
+		NextM.vehicles.impound(vehicle.id, 200, "Parked in front of the fire station")
+	end
+end)
+```
+
+### vehicles.release
+
+```luau
+NextM.vehicles.release(id: number, garage: string?): (Vehicle?, string?)
+```
+
+Waits. Out of the impound, stored in a garage. It takes no money: charge first.
+
+**Parameters**
+
+- `id`: `number`. Its number
+- `garage`: `string?`. The garage it goes to. Without it, the last one
+
+**Returns**
+
+- The papers, or `nil` and a reason
+
+**Reasons:** `not_impounded`, `not_found`
+
+**Example**
+
+```lua
+NextM.registerCommand("forgive", {
+	permission = "command.forgive",
+	args = { { name = "number", type = "int", min = 1 } },
+}, function(ctx, args)
+	local car, reason = NextM.vehicles.release(args.number)
+	ctx.reply(car and "It waits at " .. car.garage or "No: " .. reason)
+end)
+```
+
+### vehicles.transfer
+
+```luau
+NextM.vehicles.transfer(id: number, to: Player | string): (Vehicle?, string?)
+```
+
+Waits. Gives it to another character.
+
+**Parameters**
+
+- `id`: `number`. Its number
+- `to`: `Player or string`. A player object, or an identifier
+
+**Returns**
+
+- The papers, or `nil` and a reason
+
+**Reasons:** `not_found`
+
+**Example**
+
+```lua
+NextM.registerCommand("givecar", {
+	playersOnly = true,
+	args = { { name = "player", type = "player" }, { name = "plate", type = "text" } },
+}, function(ctx, args)
+	local car = NextM.vehicles.byPlate(args.plate)
+	if not car or car.citizenid ~= ctx.player.citizenid then
+		return ctx.reply("That isn't yours.")
+	end
+	NextM.vehicles.transfer(car.id, args.player)
+end)
+```
+
+### vehicles.delete
+
+```luau
+NextM.vehicles.delete(id: number): (true?, string?)
+```
+
+Waits. Gone for good, from the world too, with what lay in its [trunk and glovebox](/docs/core-inventory#trunks-and-gloveboxes).
+
+**Parameters**
+
+- `id`: `number`. Its number
+
+**Returns**
+
+- `true`, or `nil` and a reason
+
+**Reasons:** `not_found`
+
+**Example**
+
+```lua
+NextM.registerCommand("scrapcar", {
+	permission = "command.deletevehicle",
+	args = { { name = "number", type = "int", min = 1 } },
+}, function(ctx, args)
+	ctx.reply(NextM.vehicles.delete(args.number) and "Crushed." or "No such vehicle.")
+end)
+```

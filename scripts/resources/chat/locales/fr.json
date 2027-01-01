@@ -1,0 +1,20 @@
+{
+	"no_command": "Pas de commande /{name}. /help les liste.",
+	"chat_key": "Le chat s'ouvre avec {key} par défaut. Voir Paramètres > Commandes.",
+	"keys": "Entrée : envoyer | Échap : fermer | Tab : compléter | Haut/Bas : ce que vous avez envoyé | PgPréc/PgSuiv : défiler",
+	"help_more": "/help <commande> en explique une et ses valeurs. Tab complète les commandes et les noms.",
+	"err_overlay": "La carte ou un menu est ouvert.",
+	"err_not_open": "Le chat n'est pas ouvert.",
+	"err_closed": "Cette zone de chat est fermée.",
+	"err_complete": "Rien à compléter.",
+	"err_line": "Une seule ligne de {count} caractères au plus.",
+	"page": {
+		"title": "Chat FasterMP",
+		"placeholder": "Écrivez un message ou /help",
+		"send": "Envoyer",
+		"close": "Fermer",
+		"close_label": "Fermer le chat",
+		"too_long": "Raccourcissez votre message à {count} caractères.",
+		"unreachable": "Le chat n'a pas pu joindre FasterMP."
+	}
+}

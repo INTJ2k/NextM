@@ -1,0 +1,20 @@
+{
+	"no_command": "No command /{name}. /help lists them.",
+	"chat_key": "Chat defaults to {key}. See Settings > Controls.",
+	"keys": "Enter: send | Esc: close | Tab: complete | Up/Down: what you sent | PgUp/PgDn: scroll",
+	"help_more": "/help <command> explains one and its values. Tab completes commands and names.",
+	"err_overlay": "Map or menu is open.",
+	"err_not_open": "Chat is not open.",
+	"err_closed": "That chat box has closed.",
+	"err_complete": "Nothing to complete.",
+	"err_line": "Use a single line of up to {count} characters.",
+	"page": {
+		"title": "FasterMP chat",
+		"placeholder": "Type a message or /help",
+		"send": "Send",
+		"close": "Close",
+		"close_label": "Close chat",
+		"too_long": "Shorten your message to {count} characters.",
+		"unreachable": "Chat could not reach FasterMP."
+	}
+}

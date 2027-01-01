@@ -1,0 +1,25 @@
+[Unit]
+Description=NextM status page (read only)
+After=nextm-rp.service
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -I /opt/nextm/bin/nextm_status.py /opt/nextm/rp 0.0.0.0 30120
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=/opt/nextm/rp/data /opt/nextm/rp/admins.txt /opt/nextm/rp/sixm-server.key /opt/nextm/rp/sixm-server.cert.key
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET
+CapabilityBoundingSet=
+MemoryMax=64M
+TasksMax=40
+
+[Install]
+WantedBy=multi-user.target

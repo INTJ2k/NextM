@@ -1,0 +1,585 @@
+# Running the server
+
+## Optional equipment
+
+Set `access` in `resources/weapons/server.luau` to `admins` (default),
+`everyone` or `nobody`. Run `restart weapons`. Clients refresh the F3 page
+within 30 seconds; permissions are checked again for every request.
+Keep the kind headers in `weapons.txt` and at least one named row. Remove
+unwanted rows. Rows are verified IDs in their original kinds, unless marked `untested`.
+Four guns were tested after the first 15 (two players, both ways; a script
+fired each through a game native): assault rifle `a13bcf8e`, W-10 `241c85a2`
+and Hind `01b42dd9` under `[rifles]`, spare pistol `7f0243fe` under `[pistols]`. They
+need no mark, and are not rows of the stock list: add them yourself. A
+`server.luau` from before weapons 1.4 that you edited and kept stops on such a
+row ("Invalid equipment entry"): take the new one from `resources/.new/`, or
+keep the mark. A game from before that still takes them if it knows
+`untested`; an older one and a PS5 player are refused ("Equipment change not
+confirmed.").
+To add a gun beyond these 19, write `name hash untested` under its
+kind (hash = 8 hex digits, at most 256 such hashes). The server tells each
+player's game which extra hashes it allows; each player's game still checks
+that a hash is a weapon it knows and refuses (and logs) any other. **Untested
+guns can crash or desync**: try each with a second player before opening it to
+everyone. Players on an older FasterMP get only the first 15 guns.
+Lines starting with # are inactive. Menu, `/weapon` and script requests share
+a three-second limit per recipient. No refill command is registered.
+Update both server and client for the expanded list.
+Stopping the resource ends polling; already issued items belong to the game.
+This controls grants, **not** inventory or combat. The server sees a reported
+held item, not where it came from. It cannot distinguish an independent
+client change from an ordinary pickup, nor revoke it.
+
+[Setup](../../apps/sixm-server/HOSTING.md) · [Settings](server-toml.md) · [Updates](updates.md)
+
+Type these in the **server window**, without a slash. Use lower case and a
+space before arguments. A player made admin gets restricted script commands,
+not access to the server window. Use Ctrl+C to shut down; `stop` is for a resource.
+`restart` on its own restarts the whole server, with an update if there is one;
+`restart <name>` restarts one resource.
+
+## Visibility and people
+
+| Server command | Arguments | Result |
+| --- | --- | --- |
+| `help` | none | Short command reminder. |
+| `who` | none, or `home`, `friends`, `everyone` (also `1`, `2`, `3` respectively). `private` is the same as `friends`: not on the public list | Show reach or change it immediately. Tries to save to the active config. Watch for “not saved”. |
+| `invite` | none, or `address` | In friends or everyone mode, show joining instructions. The optional argument also shows a known external address. A configured public address appears even without it. Keep this off streams. |
+| `introducing` | none | Show how many servers have signed in for introductions, or say the feature is off. |
+| `players` | none | Count, IDs, names and shortened public keys. |
+| `admin` | none or `list`; `add <player or fluxer:id>`; `remove <player, full public key or fluxer:id>` | Show admin count, file and online admins; grant to an online player or a Fluxer account; or revoke, including offline by key or account. |
+| `admins` | same as `admin` | Alias for all three operations. |
+| `anticheat` | none, `off`, `log`, `on`, `kick`, or `ban <length>` / `ban off` | Show the current server-side god mode anticheat mode (`off` by default), or change it until restart. `ban 30m` (or `12h`, `7d`) also bans a player it kicks for that long, as `anticheat_ban` in server.toml; `ban off` goes back to kicking only. `log` emits `ev=anticheat` trigger (`would_kick`) and near-miss lines by player ID without kicking; `kick`/`on` kicks offenders. Admins and resource-exempt players bypass anticheat. |
+
+### Which resource costs what
+
+`resources` shows each running resource's script time as `scripts 1.2 ms/s`:
+how long its scripts ran per second over the last two seconds, events,
+timers and commands together. The server runs every resource's scripts on
+one thread, so the sum of these figures is how busy that thread is: a
+resource at hundreds of ms/s is slowing every other one down.
+
+A player's game measures its own copy of the resources the same way:
+`resources` in F9 shows each one's script time per second and how long
+its start took, and `costs` the five that took most of each. When a game
+falls under 15 fps for 5 s while joined, the `ev=low_fps` line it sends to
+the server log ends with up to three resources whose scripts took most
+(none under 0.05 ms/s), as `script.<name>=<ms/s>`, and the three slowest starts that ended in those
+5 s, as `start.<name>=<ms>`. A start that took hundreds of ms froze that
+game's frame while it ran. Names are cut to 20 characters (other than
+letters, digits and `-`, each character becomes `_`), and entries that
+would take the line to 400 bytes or more are left out.
+
+### Machine-readable status
+
+For a local supervisor, type `players --json` or `resources --json` in the
+server window. After the usual time prefix, each reply is one JSON object
+with `sixm_status` set to `1` and either a `players` or a `resources` array.
+Player rows contain numeric `id`, `name` and the same short public `key`
+shown by `players`. Resource rows contain `name`, `running`, `version` and
+`kib` (Luau memory in KiB) and `script_us_per_s`: the time its scripts
+took per second of real time over the last two seconds, in microseconds
+(1000 is 1 ms a second). It is null for a stopped resource and in a
+resource's first two seconds. Stopped resources have an empty version and
+null memory. Ignore unknown fields. Neither command opens a network port.
+Older builds may reply in plain text. Treat names as untrusted display
+text and short keys as hints, never as proof of identity.
+
+
+### Choosing an admin
+
+Use `players` first. Match by numeric ID (with or without #), then by exact
+name ignoring ASCII case. Prefer an ID: for example, `admin add #7`, then
+`admin list` to check, and `admin remove #7` to revoke while still online.
+
+The server reads `admins.txt` beside the settings file at startup: one full public
+key per line, ignoring text from # onwards. The console updates the file, unless
+it isn't UTF-8 (an accent saved as ANSI, or `>` in Windows PowerShell): its
+admins count then too, but `admin add` answers that it was not saved.
+If removal fails to save, it still takes effect until shutdown. A repeated
+`--admin` launch option adds grants on every start; remove the corresponding
+option too if revoking permanently.
+
+### Admins by Fluxer account
+
+A public key belongs to one PC: an admin on another PC isn't one, and anyone
+using an admin's PC is. On a server that requires Fluxer (`fluxer.required`),
+an admin can be a Fluxer account instead, which counts on whichever PC they
+sign in. There, `admin add <player>` for a player signed in with Fluxer saves
+their account as `fluxer:<id>` rather than their key. `admin add fluxer:<id>`
+adds an account by its ID, for someone not in the server, and
+`admin remove <player>` removes the player's key and account, whichever is
+listed. A `fluxer:<id>` line counts only while the server requires Fluxer,
+because only then does the server check the account. With Fluxer not
+required, such lines are kept but give nobody admin.
+
+### Staff roles: permissions.txt
+
+Admins can run every restricted command. To give someone only some of them,
+such as a moderator who may `/kick` but not `/ban`, use `permissions.txt`
+beside `admins.txt`. It works like FiveM's ACE. `sixm-server init` writes it
+with a commented example. Without the file, nothing changes: only admins run
+restricted commands.
+
+```
+add_ace group.moderator command.kick allow
+add_ace group.moderator command.ban deny
+add_principal identifier.<their key> group.moderator
+```
+
+In the server window, `add_principal #7 group.moderator` puts player #7 (see
+`players`) in the group by their key, or by their Fluxer account where the
+server requires Fluxer, as `admin add #7` does. `remove_principal` and
+`test_ace` take `#<id>` the same way.
+
+- `add_ace <principal> <object> allow|deny` allows or denies something.
+  `add_principal <child> <parent>` gives the child every rule of the parent.
+  Text from `#` on is ignored. A line the server doesn't understand is kept
+  in the file, reported once at startup and ignored.
+- A principal is `identifier.<key>` (a player's full public key, as in
+  `admins.txt`), `identifier.fluxer:<id>` (a Fluxer account, which counts only
+  while the server requires Fluxer), `group.<name>`, or `builtin.everyone`
+  (every player). Guests have only `builtin.everyone`.
+- Objects are dot-separated. A rule on `command` covers `command.kick` and
+  `command.kick.extra`. Of the rules that match a player, the one with the
+  most parts wins; at the same length, deny wins over allow. Nothing matching
+  means not allowed.
+- A restricted command `/<name>` is open to admins and to whoever is allowed
+  `command.<name>`. Admins are in `group.admin`, which has `command` built in.
+  A deny doesn't take a command away from an admin.
+- Through the stock moderation resource, `command.kick` also covers
+  `/kick list`, and `command.ban`, `command.bans`, `command.unban` and
+  `command.whitelist` their commands. Nobody but an admin can kick or ban an
+  admin. Moving players (`/goto`, `/bring`, `/tp`) stays for admins only.
+
+Type these into the server window. The add and remove commands change the
+file and apply at once; no restart is needed.
+
+| Server command | Arguments | Result |
+| --- | --- | --- |
+| `add_ace` | `<principal> <object> allow\|deny` | Adds the rule and saves it. |
+| `remove_ace` | `<principal> <object> allow\|deny` | Removes the rule from the server and the file. |
+| `add_principal` | `<child> <parent>` | Puts the child in the parent and saves it. |
+| `remove_principal` | `<child> <parent>` | Takes it out again. |
+| `test_ace` | `<principal> <object>` | Says allowed or denied, and which line decided it. |
+| `list_aces` | none | Every rule in force, with the line it came from. |
+| `list_principals` | none | Every principal's parents, with the line each came from. |
+
+Principals and objects are 1 to 128 of `A-Z a-z 0-9 _ . : -`, compared
+ignoring case. Server scripts can run these commands with `execute` (and
+FiveM's `ExecuteCommand`), as they can run `start` and `stop`. They can't run
+`admin add`. Scripts read the rules with `permission.allowed` and
+`permission.principal_allowed`, and with `connecting.allowed` for someone who
+is still joining ([reference](../modding/reference.md)).
+
+To give player #7 `/kick`, type `add_ace group.moderator command.kick allow`
+and `add_principal #7 group.moderator`. Check with `test_ace #7 command.kick`.
+
+## What the F3 menu shows
+
+F3 is one main menu: Vehicles, Characters, pages of other resources, then
+the player list, settings and controls. Which of the optional rows players
+see is configured in the stock peds resource, in `server.luau` under
+`visibility`. `cars` and `looks` are **Find by name** and the pins inside
+Vehicles and Characters. Restart the resource after editing. Each of
+`cars`, `looks`, `players`, `settings`, `controls` and `scale` accepts
+`"all"` or `"admin"`. Omit a key to hide that shortcut. The role is sampled
+when opening; a menu already open keeps its rows until closed.
+This is **not access control**. It does not disable stock F3 choices,
+commands, local settings, model replication or object handling. No extra
+shared or admin action is granted. With no matching reply the stock menu
+continues unchanged. Missing browser support removes the scale option.
+
+### Shared controls stay at the server console
+
+Install the complete matching peds resource. A newer build updates it
+unless you changed it, and then puts the new version in `resources/.new/`
+([default resources](updates.md#the-default-resources)). No F3 switch grants world
+changes. Use the host console commands below; the chat admin role does
+not expose the console. A future menu bridge needs a live connection
+check at the point a change is applied. A player ID and admin key may
+survive a reconnect. Never use a local menu receipt as that check.
+
+## Restart and update
+
+| Server command | Arguments | Result |
+| --- | --- | --- |
+| `restart` | none (in 30 seconds), `now`, seconds such as `90`, minutes such as `5m` (an hour at most), or `cancel` | Tell everyone, then stop cleanly and start again, on the latest release when it is a newer build. While the countdown runs, `restart now` skips the rest and `restart cancel` calls it off. |
+
+Only the server window takes it: chat admins and **F3 → Admin** can't restart
+the server, as they can't reach any other command here. Players get a private
+message when the countdown starts and again at 10, 5 and 2 minutes and 60, 30, 10, 5, 3 and 1 seconds left;
+their game reconnects by itself once the server is back. The server list
+shows a `restarting` tag during the countdown and is told the server is gone
+when it stops, as with Ctrl+C.
+
+The update is looked for while the countdown runs. Nothing is replaced unless
+the release key signed the newer build number and the program's hash, and
+the downloaded program matches that hash and runs. Otherwise the server
+restarts on the build it has, and says why. [Updating a server](updates.md#restart-from-the-console)
+covers where the new program goes, Docker, and going back by hand.
+
+A folder in `resources/` named `now`, `cancel` or a number keeps
+`restart <that name>` for the resource.
+
+## Kick, ban and announce
+
+These work in the server window, and with a leading slash for admins in chat.
+Admins don't wait between these, or between `/car`, `/bug`, `/fix`, `/flip`,
+`/meet`, `/goto`, `/bring` and `/zone`; players still do. Everyone keeps the
+limit on chat lines, the one-second limit on `/tp` and `/meet` requests, and
+the three-second `/weapon` limit.
+
+| Command | Arguments | Result |
+| --- | --- | --- |
+| `kick` | `#id [reason]` | Disconnect a player, who reads the reason. Admins can only be removed from the server window. |
+| `ban` | `#id [length] [reason]` or `fluxer:<id> [length] [reason]` | Disconnect a player and refuse them from now on, or until the ban ends: a length in whole minutes, hours or days (`30m`, `12h`, `7d`, up to `3650d`) before the reason. They read how long it lasts, and a player refused later reads when it ends (in UTC). Admins can only be banned from the server window. `fluxer:<id>` bans a Fluxer account, online or not, from the server window only. |
+| `whitelist` | `[on/off/add/remove/refused/after number]` | Manage invitations privately. |
+| `bans` | `[after number]` | Five bans at a time: number, name, Fluxer account if any, day, who, when it ends (if it does) and why. A ban that has ended isn't listed and refuses nobody. |
+| `unban` | `number` | Lift a ban by its number in `bans`, not by player ID. |
+| `announce` | `message` | A public message in everyone's chat, up to 160 characters. |
+
+For example `kick #7 Please reconnect`, `ban #7 2h Spawning cars on people` and `announce Restart in ten minutes`.
+Admins also have **F3 → Admin**, with a list of up to 99 players and a second
+step that asks before anyone is removed. If a player reconnects in between,
+choose them again. A kicked player may come back.
+Ban by command only.
+
+The commands are the [moderation](../../apps/sixm-server/resources/moderation/server.luau)
+resource, which new servers have by default. On an older server, copy its folder
+from a fresh `init`. `stop moderation` turns the
+commands off; bans still hold.
+
+A ban is for the player's key. On a server that requires Fluxer
+(`fluxer.required`), it is also for the Fluxer account they signed in with, so
+making a new key doesn't get them back in: the same account is refused on any
+key. On a server that doesn't require Fluxer, the account isn't checked, so
+somebody who makes a new key can join again. FasterMP doesn't use addresses or
+hardware to recognise people. `unban` lifts the key and the account together.
+Bans are kept in
+`bans.json` beside the settings file. Keep it private, don't share it between
+servers, and edit it only while the server is stopped. If the file can't be
+read, the server says so at startup and in `bans`, leaves it as it is, and the
+saved bans **don't** hold until you repair it. If a ban can't be saved, you are
+told, and it holds until the restart. Don't go back to a server from before
+account bans with a list that has one: it treats the whole file as unreadable,
+so **none** of your bans hold, not only the account ones. The same goes for a list with a ban that ends, on a server from before bans could end.
+
+### Admin tags
+
+Admins' chat lines and nameplates show a red `[Admin]` before their name, on
+by default, so every player sees who is an admin. Change the server's tag, or
+turn tags off, in [`[admin_tag]`](server-toml.md#admin-tags-in-chat).
+Each admin can change their own in chat with `/tag`: `/tag text Dev`,
+`/tag colour blue`, `/tag bold on`, `/tag off`, and `/tag reset` to go back to
+the server's. Their choice is kept in `resources/chat/store.json`, by their key.
+An admin can change another admin's the same way, with their number first:
+`/tag #5 text Bot`. That admin is told who changed it, and the console logs it.
+The tag also shows on their nameplate, before the name, for players whose
+game has it (an older game shows the plain nameplate).
+Brackets are the same for every admin: any admin's `/tag brackets off` (or
+`on`) changes them all, and `/tag brackets default` goes back to server.toml's.
+
+### Invitations
+
+Open by default. Check who is online first: `whitelist on` invites **everyone
+connected** and tells you how many it added. Admins always pass the invitation
+check, but bans win even for admins. Stopping moderation stops commands only.
+`whitelist off` opens the server without deleting invitations.
+
+- `whitelist` shows five at a time. Follow the prompt, e.g. `whitelist 5`.
+- `whitelist add #7` invites a connected player. Or use `whitelist add <full key>`
+  in the server window. Append an optional short label to either.
+- `whitelist refused` shows up to ten recent refusals since startup, one per
+  key, at most one new entry every three seconds. If missing, try joining again
+  later. Verify the person separately, since names are not proof. Use
+  `whitelist add r1` with the current refusal number, not one from a prior run.
+- `whitelist remove 2` removes invitation 2. Use kick separately to disconnect.
+
+Keep `whitelist-enabled.json` (true or false) and `whitelist.json` (invitations)
+private beside the settings. Back them up together. If enabled and the list is
+missing or unreadable, or the switch is damaged, only admins get in. Restore
+both while stopped and restart. Losing **both** looks like a fresh open server.
+
+## Visiting and inviting
+
+Use chat in main Free Roam with one admin and one non-admin, both alive.
+An admin can visit with `/goto #3` or invite with `/bring #3`. Only the latest
+invitation works, for 30 seconds, within the same connections and lives.
+Host scripts can already move players and could accept on a player's behalf.
+Passengers must exit; drivers must be alone. Old clients or missing updates
+can prevent travel. Retry with a new invite. Normal teleport recovery applies.
+Stop moderation to disable these commands and other moderation tools.
+
+## Spectating a player
+
+An admin watches a player unseen with `/spectate #3`, and stops with
+`/spectate` alone. The F3 Admin page has the same: **List players to
+spectate** (99 at most), then the player, and **Stop spectating** while you
+watch.
+
+While you spectate, nobody sees or hears you: the server sends nothing of you
+to other players, and their games drop you as if you went to another zone
+(the player list still shows you). Your camera follows the player, however
+far away, and your mouse still turns it. Your own character can't move,
+fight or get into cars. When it ends you go back to where you stood and are
+seen again.
+
+You can't spectate from a car, yourself, a player in another zone, or a
+player who is spectating someone. It ends by itself when either of you
+leaves, when either of you changes zone (it doesn't follow the player into
+another zone), when the player you watch starts spectating, or when
+moderation stops or restarts. A FiveM script's `NetworkSetInSpectatorMode`
+asks for the same, and only an admin's request is taken. The camera and the
+hidden character have not been checked in the game yet: report what you see.
+
+## World
+
+| Server command | Arguments | Result |
+| --- | --- | --- |
+| `rules` | [reload] | Show greeting and name filter status, or reread both for future joins. |
+| `world` | none | Clock, rate, weather hash or local mode, ambient state, traffic, people, whether names are shown, and wanted AI status. |
+| `time` | `HH:MM` | Set the clock to 00:00–23:59, resetting seconds. |
+| `weather` | none; `cycle`; or optional `instant` followed by a name, `0x` hash or `none` | Report the weather cycle, resume it, or stop it and request a fixed type or local weather. A normal change may wait for the current blend. Use `weather instant rain` for an immediate change. |
+| `ambient` | `on` or `off` | Enable or disable game traffic and pedestrians. Off: in free roam the games also share none of their own. |
+| `nameplates` | `on` or `off` | Show or hide other players' names, health and armour over their heads in every game that knows the setting, until restart. `world` shows it. |
+| `cops` | `on` or `off` | Let the game make its own street police in free roam, or not, in every game that knows the setting, until restart. `world` shows it. |
+| `traffic` | `0` to `1` | Change the free roam traffic cap until restart, e.g. `traffic 0.5`. Existing cars stay until the game removes them. |
+| `people` | `0` to `1` | Change the free roam pedestrian cap until restart. `world` shows both settings. `ambient off` overrides both. |
+| `wanted` | none, `on`, `off`, or `max <0-6>` | Show or change wanted AI and maximum wanted level until restart (e.g. `wanted on`, `wanted max 3`, `wanted off`) in updated games that know the setting. Turning it off clears wanted levels in those games. Older games ignore runtime changes and `max`, keeping police on or off as negotiated at join (with up to 6 stars when on). |
+| `objects` | none | Show shared object IDs, kinds, models, owners and positions. |
+| `remove` | decimal object ID | Remove the matching shared object, not a player. Check `objects` first. |
+
+These changes don't rewrite the startup world settings.
+
+Admins can do the same from inside the game with `/time 21:30`,
+`/time freeze`, `/time run`, `/weather rain`, `/weather rain now` and
+`/weather cycle`. The [world](../../apps/sixm-server/resources/world/server.luau)
+resource adds them. It comes with every new server; on an older one, copy its
+folder from a fresh `init`. The change is for everyone on the server.
+
+### Shared street life
+
+For automatic shared drivers and pedestrians in zone 0, enable the following
+table in `server.toml`. Use your own road and sidewalk locations or opt into
+discovery below. Existing street sharing continues to work. Both automatic
+population and discovery are off by default.
+
+```toml
+[server_population]
+enabled = true
+seed_file = "world_spots_seed.json"
+traffic_per_area = 2
+peds_per_area = 2
+```
+
+For an unseeded map, omit `seed_file` and set `discover = true` in that table.
+If the default file exists, it is still loaded. Explicit file names must exist.
+Discovery learns from movement already sent to the server. Two different
+players must drive or walk a similar path within two minutes, in the same
+direction. Nothing appears until a suitable spot is clear. Vehicles need
+a recognized road model. One player alone cannot populate a new map.
+
+The server keeps the last sample briefly, expires unconfirmed observations
+after two minutes, and retains confirmed spots in memory until restart. It
+accepts up to 4096 total spots including seeds. Learned spots are estimates.
+A path can cross private property or an unsafe surface. Use checked seeds
+with discovery off for precise placement.
+
+The JSON file sits beside the settings. Replace these illustrative coordinates
+with safe positions on your own roads and sidewalks. Use headings in degrees.
+
+```json
+[
+  {"kind": "road", "pos": [12, 45, 1], "heading": 90},
+  {"kind": "foot", "pos": [14, 57, 1], "heading": 0}
+]
+```
+
+Supply multiple spots per area so there are alternatives when players stand on
+a spot. The file can contain up to 4096 spots and 1 MiB. A wrapped `{"spots": [...]}`
+list also works. Parked spots are ignored. Settings checks catch missing or
+malformed files. At startup the server lists the usable road and foot spots.
+If either count is below its target, add spots or lower that target. A road-only
+map can set `peds_per_area = 0`. Hosts must check placement in the game.
+
+- Each target accepts 0 through 4. Zero disables that category. At least one
+  category must be enabled. Drivers have their own budget, separate from walkers.
+- A nearby game that supports shared AI runs each NPC. The server checks for
+  space within 150 m and counts shared street NPCs within 180 m before filling
+  gaps. Targets above two taper to two by 20 nearby players. Crossing 24, or
+  joining a full server, never removes existing crews.
+- The server adds at most one driver and one walker per second, with up to 32
+  automatic NPCs in total. Missing spots, unavailable holders, blocked models
+  and entity limits can leave an area below target.
+- `ambient off` or a quiet zone stops both. `traffic 0` and `people 0` stop the
+  corresponding category. Occupied cars stay until players leave them.
+  Automatic crews retire after 10 seconds beyond 260 m from everyone. Dead
+  NPCs retire after 30 seconds.
+
+### Busy streets
+
+On a busy server, traffic can pile up into jams that never clear: a car
+stuck behind a crash or an abandoned car, and the queue behind it. The
+[traffic-cleanup](../../apps/sixm-server/resources/traffic-cleanup/server.luau)
+resource clears them where no one is looking. It comes with every server but
+does nothing until an admin types `/trafficclean on` (or `trafficclean on` at
+the console). That choice is kept between restarts. When it is on:
+
+- **Stuck traffic** goes after 90 s standing, or 45 s in a jam of 4 or more,
+  when no player is within 120 m. The game that runs the car takes it away,
+  and only if the car is not on that player's screen, not within 60 m of them
+  and has no player in it. Games from before this resource ignore the request.
+- **Abandoned cars** that players or scripts made go after 10 minutes empty and
+  still, with no player within 120 m.
+- **Busy servers** get less traffic: with 24 or more players in, the traffic
+  amount is lowered to 0.6 of the server's own, and put back when it drops
+  below 21.
+
+`/trafficclean` shows what it does and how much it has cleared.
+`/trafficclean set <name> <number>` changes one number, for example
+`/trafficclean set keep_near 150` or `/trafficclean set abandoned 0` (never).
+`/trafficclean reset` puts every number back.
+
+### Movement in dense crowds
+
+When a player has at least 320 other players within 400 m in the same zone,
+a mass arrival or rising network delays can temporarily slow the movement
+updates other players see. During a surge, routine walking positions
+normally go out about three times a second. This can drop to about twice
+a second during mass arrivals or heavier congestion. The server still
+processes incoming movement. Vehicles, hits and seat changes skip this
+extra pacing. Normal scheduling resumes after six seconds without
+another surge or when the crowd thins out.
+
+In these dense groups the server also gathers outgoing positions for
+up to 16 ms to send fuller packets. Compatible clients can receive several
+players' positions together. During moderate congestion the server can send
+a fourth walking update per second if nearby players support grouping and
+the server measures enough savings. Older clients keep their existing
+format. Grouping ends when the crowd thins out.
+
+## Radio station
+
+The `radio` resource gives the server its own 24/7 radio station, heard in
+players' cars. It is **off** until you turn it on:
+
+1. Put your station in `resources/radio/config.luau`: a name, the address of
+   an MP3 stream (`http://` or `https://`; the stream itself, not a `.m3u` or
+   `.pls` playlist), and a volume from 0 to 1. AAC streams don't play yet.
+2. Type `start radio` in the server window, or set `autostart = true` in its
+   `resource.toml` to have it start with the server.
+3. `station` (also `/station` for admins in the game) shows how it is doing.
+
+Players tune the car they drive from F3 (Radio) or with `/radio`; passengers
+and everyone near the car hear it too. Your server fetches the stream (only
+while someone is near a tuned car, and stops 15 seconds after the last one has
+gone), encodes it once and sends it to those players: their games never
+connect to the station. Addresses on this machine or a private network are
+refused, also after a redirect, and the server reads at most 64 KiB/s of it.
+
+Upload: about 60 kbit/s (7.5 KB/s) for each player hearing it, the same as one
+person talking on voice. Ten listeners are about 0.6 Mbit/s.
+
+**You need the rights to stream what the station plays**: your server sends it
+on to your players, as any internet radio does. Use a station that allows
+that, or your own.
+
+## Fix and flip cars
+
+`ACCESS` at the top of the `car-tools` resource's `server.luau` decides who may
+use `/fix` and `/flip`: `"admin"` (default), `"all"` or `"off"`. Run
+`restart car-tools` after a change. Each player can use one every five seconds; admins don't wait.
+`ACCESS` covers only those two commands: a client resource the server runs can
+call `car.repair()` and `car.flip()` for its player's own car whatever `ACCESS`
+is, and without the five-second wait. Given a shared car's id, they work from
+beside a car the player's game runs (on foot, still, within 4 metres), with a
+wait of five seconds of their own.
+
+## Animation viewer
+
+The `anime` resource gives players `/anime`, a window listing the game's animations (its scenarios, and clips)
+that they can play on their own character to find ones for emotes and jobs ([commands](../players/commands.md)).
+In its `config.luau`, `language` is `"en"` (default) or `"fr"`, and `admin_only = true` keeps it to admins;
+run `restart anime` after a change. The lists are its `scenarios.txt` (`group|hash|name`) and `clips.txt`
+(`category|dictionary|clip`): add the ones you find. Each player's favourites are kept in its `store.json`,
+by player key.
+
+## God mode
+
+An admin types `/god` in chat to switch god mode on or off for their own
+character, or `/god on` and `/god off`. While it is on, their character can't
+be hurt, by the world or by other players. Switching it on also heals them to
+full health, once (not if they are dead: that needs a revive). Chat says whether it is on once
+their game confirms it. Only admins can use it: the server checks, not the
+game. Admins also bypass server-side god mode anticheat. It goes off when the admin leaves, when they are no longer an admin
+(within a second of `admin remove`) and when the `god` resource stops. Stop
+`god` to turn the command off for everyone. A game too old for it says to
+update FasterMP.
+
+## Resources
+
+| Server command | Arguments | Result |
+| --- | --- | --- |
+| `db` | list, backup, restore, import, export | Local stdin only. See [database commands and precautions](../modding/database.md#local-owner-console-only). |
+| `resources` | none | Show discovered resources and status; running entries include version and memory. |
+| `downloads` | none | Running [resource downloads](stream-files.md): shortened player keys and files. |
+| `refresh` | none | Scan and list names only. Does not reload scripts. |
+| `start` | resource name | Start unless already running. |
+| `restart` | resource name | Load again, or start if stopped. Without a name it restarts the server (above). |
+| `ensure` | resource name | Same as restart, including reloading a running resource. |
+| `stop` | resource name | Stop that resource and notify clients if it had client content. |
+
+Other lines go to registered [resource commands](../players/commands.md)
+as source 0, the console. Player-only actions may do nothing. The stock
+restricted commands below also work for admins in chat with a leading slash.
+
+| Restricted command | Arguments | Result |
+| --- | --- | --- |
+| `say` | message | [Chat](../../apps/sixm-server/resources/chat/server.luau) broadcasts a server announcement. |
+| `bugs` | none | [Bug reports](../../apps/sixm-server/resources/bug/server.luau) prints up to ten latest reports in the server log, not a private chat reply. |
+
+[Console dispatch](../../apps/sixm-server/src/main.rs) · [Resource dispatch](../../apps/sixm-server/src/resources.rs)
+
+## Map markers and meetings
+
+The `waypoint` resource comes with every new server; on an older one, copy its
+folder from a fresh `init`. It gives `/tp` its meaning on your server (`/tp`
+alone goes to your marker, `/tp <name>` to a player), and adds `/meet`, `/pos`
+(where you are, for everyone) and a page in F3. Run `restart waypoint` after a change; open invitations end with it.
+
+### Teleporting
+
+Each kind of teleport can be on for everyone, for admins only, or off:
+
+| Setting | Where | Values | What it allows |
+| --- | --- | --- | --- |
+| `travel` | `access` at the top of `resources/waypoint/server.luau` | `"all"` (default), `"admin"`, `"off"` | `/tp` alone, to your marker; accepting a `/meet` invitation |
+| `share` | the same | `"all"` (default), `"admin"`, `"off"` | `/meet`, inviting others to your marker |
+| `player` | the same | `"all"` (default), `"admin"`, `"off"` | `/tp <name or #id>`, `/tp @p`, `/tp @r` |
+| `coords` | the same | `"admin"` (default), `"all"`, `"off"` | `/tp x y z` to a place, and `~` for where you are (`/tp ~ ~ ~100`) |
+| `moves` | top of `resources/moderation/server.luau` | `"admin"` (default), `"off"` | admins moving other players: `/tp <who> <to>` and `@a` |
+
+Set all five to `"off"`, then `restart waypoint` and `restart moderation`
+to disable these commands. The server checks travel, sharing and forced
+moves, and coordinates. `player` is a client command setting, not a server admission check;
+older clients may ignore it. None of these switches controls admin visits
+(`/goto`) or invitations via `/bring`.
+
+Admin moves need two explicit values, each a `#id`, `@p` (nearest, possibly
+you) or `@r` (random other player). Only the first may be `@a` (group);
+only the second may be `@s` (you). For example, `/tp @a @s` requests moves
+to you without asking for consent. A name, even two words, is a visit,
+as is `/tp player #5`. Admins aren't moved by other
+admins unless the command ends in `--force` (`/tp @a @s --force`,
+`/tp #5 @s --force`), and both players must be alive in main free roam. A player on an older
+FasterMP isn't moved. A moved player in a car gets out and goes on foot; the car
+stays. A group goes on while the admin and the destination stay connected in
+main free roam: it lands around where the destination was when it began, even
+if they move (up to 500 m) in the meantime. A group takes up to 250 players,
+16 every half second after a 1 s wait, in rings 5 m apart from 16 m out. The admin commands, `/time` and `/weather` included, show up
+in an admin's chat suggestions, Tab and `/help`.
+
+Only players in free roam in the main zone take part. A friend who accepts
+gets the sender's number, name and the place. The server checks that the
+numbers are valid, not that the place is a good one.

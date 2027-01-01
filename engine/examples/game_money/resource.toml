@@ -1,0 +1,2 @@
+description = "The smallest economy for the game's own money: cash in hand and BuckMe per player"
+server_scripts = ["server.luau"]

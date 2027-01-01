@@ -1,0 +1,1388 @@
+-- XEL framework (https://github.com/xel-framework/xel). Copyright (c) the XEL authors. LGPL-3.0-or-later: see LICENSE.
+-- Inventories: what is in a character's pockets, a stash, a trunk.
+-- Each is a set of numbered slots. Every change is worked out first and applied
+-- whole, so nothing is ever half added or left in two places.
+
+local Inventory = {}
+Core.inventory = Inventory
+
+local open = {} -- id -> inventory in memory
+-- The same, for as long as anything still holds one: a script that waited while an
+-- inventory was put away gets the same table back, never a second copy.
+local alive = setmetatable({}, { __mode = "v" })
+local loading = {} -- id -> threads waiting for it
+
+local function definition(name: any)
+	return type(name) == "string" and Core.shared.items[name] or nil
+end
+
+-- A thing that takes a slot of its own (a weapon, a phone) has a number nobody else's has, kept with it wherever it
+-- goes. No script and no game ever sees it. If the same number turns up in two places, one of the two is a copy.
+local whereabouts = setmetatable({}, { __mode = "v" }) -- number -> the inventory it is in
+
+local function settle(inv, item)
+	local def = definition(item.name)
+	if inv.id and def and not def.stack then
+		item.uid = item.uid or Core.uniqueId()
+		whereabouts[item.uid] = inv
+	end
+end
+
+-- A bag holds things of its own (`holds` of an item). They are an inventory named after the bag's number, so they go
+-- wherever the bag goes: pockets, a trunk, the ground, somebody else.
+local IN_BAG = "bag:"
+local function holds(name: any)
+	local def = definition(name)
+	return def and def.holds or nil
+end
+
+-- Why a bag can't go into `inv`, or nil: not into another bag, and one on each back. `leaving`: what makes room for it.
+local function misfit(inv, name: string, leaving: any?): string?
+	if not holds(name) then
+		return nil
+	elseif inv.inBag then
+		return "bag_in_bag"
+	elseif inv.owner then
+		for _, item in inv.items do
+			if item ~= leaving and holds(item.name) then
+				return "one_bag"
+			end
+		end
+	end
+	return nil
+end
+
+-- Another inventory in memory that has it, or nil.
+local function holder_of(uid: string, but)
+	local other = whereabouts[uid]
+	if other and other ~= but then
+		for _, item in other.items do
+			if item.uid == uid then
+				return other
+			end
+		end
+	end
+	return nil
+end
+
+local function new(id: string, options)
+	return {
+		id = id,
+		label = options.label or id,
+		slots = options.slots or Config.inventory.slots,
+		maxWeight = options.maxWeight or Config.inventory.maxWeight,
+		items = {}, -- slot number -> {name, count, metadata}
+		owner = options.owner, -- the character whose pockets these are
+		inBag = id:sub(1, #IN_BAG) == IN_BAG or nil,
+		viewers = {}, -- player number -> true
+		usedAt = now(),
+	}
+end
+
+-- Reads what was saved. An item this server no longer has is kept, not lost:
+-- it shows by its name and comes back to life when its definition does.
+-- NextM: boxes of rounds from before the guns of config/guns.luau, and the loose rounds each is now.
+local BOXES = { pistol_ammo = { name = "ammo_pistol", count = 30 }, rifle_ammo = { name = "ammo_sniper", count = 60 } }
+
+local function fill(inv, text: any)
+	if type(text) ~= "string" then
+		return
+	end
+	local ok, list = pcall(json.decode, text)
+	if not ok or type(list) ~= "table" then
+		print(`inventory {inv.id}: what was saved can't be read; left as it is, starting empty in memory`)
+		inv.frozen = true
+		return
+	end
+	local seen = {}
+	for _, item in list do
+		local good = type(item) == "table" and type(item.name) == "string" and NextM.int(item.slot, 1) and NextM.int(item.count, 1)
+		local uid = good and type(item.uid) == "string" and item.uid or nil
+		local copy_of = uid and (seen[uid] and inv or holder_of(uid, inv))
+		local box = good and BOXES[item.name]
+		if box then
+			item.name, item.count, item.metadata = box.name, item.count * box.count, nil
+		end
+		if copy_of then
+			print(`inventory {inv.id}: a copy of {item.name} (number {uid}), which is in {copy_of.id}, was taken away`)
+			inv.cleaned = true
+		elseif good then
+			if uid then
+				seen[uid] = true
+			end
+			inv.items[item.slot] = { name = item.name, count = item.count, metadata = item.metadata, uid = uid }
+			settle(inv, inv.items[item.slot])
+		else
+			print(`inventory {inv.id}: one entry can't be read and is left out`)
+		end
+	end
+end
+
+local function saved(inv): string
+	local list = {}
+	for slot, item in inv.items do
+		table.insert(list, { slot = slot, name = item.name, count = item.count, metadata = item.metadata, uid = item.uid })
+	end
+	table.sort(list, function(a, b)
+		return a.slot < b.slot
+	end)
+	return #list == 0 and "[]" or json.encode(list)
+end
+
+function Inventory.weight(inv): number
+	local total = 0
+	for _, item in inv.items do
+		local def = definition(item.name)
+		total += (def and def.weight or 0) * item.count
+	end
+	return total
+end
+
+function Inventory.count(inv, name: string): number
+	local total = 0
+	for _, item in inv.items do
+		if item.name == name then
+			total += item.count
+		end
+	end
+	return total
+end
+
+-- {name = count}, as players' mirrors carry it.
+function Inventory.totals(inv)
+	local out = {}
+	for _, item in inv.items do
+		out[item.name] = (out[item.name] or 0) + item.count
+	end
+	return out
+end
+
+-- As the page and other resources read it.
+function Inventory.public(inv)
+	local list = {}
+	for slot, item in inv.items do
+		local def = definition(item.name)
+		table.insert(list, {
+			slot = slot,
+			name = item.name,
+			label = def and def.label or item.name,
+			count = item.count,
+			weight = (def and def.weight or 0) * item.count,
+			description = def and def.description or nil,
+			usable = def ~= nil and def.usable,
+			drawn = def ~= nil and def.weapon ~= nil and Core.weapons.out(inv.owner, def.weapon) or nil,
+			metadata = item.metadata,
+		})
+	end
+	table.sort(list, function(a, b)
+		return a.slot < b.slot
+	end)
+	return {
+		id = inv.id,
+		label = inv.label,
+		slots = inv.slots,
+		weight = Inventory.weight(inv),
+		maxWeight = inv.maxWeight,
+		items = list,
+	}
+end
+
+-- Which of an item's own data the page shows: those with a text `ui.meta_<key>`.
+local shown_keys = nil
+local function for_page(metadata)
+	if type(metadata) ~= "table" then
+		return nil
+	end
+	if not shown_keys then
+		shown_keys = {}
+		for key in Core.pageText() do
+			local name = key:match("^meta_(.+)$")
+			if name then
+				shown_keys[name] = true
+			end
+		end
+		for _, name in { "name", "dob", "citizenid", "serial", "plate", "purity", "effects" } do
+			shown_keys[name] = true
+		end
+	end
+	local out = nil
+	for key, value in metadata do
+		if shown_keys[key] and (type(value) == "string" or type(value) == "number") then
+			out = out or {}
+			out[key] = value
+		end
+	end
+	return out
+end
+
+-- An inventory for someone's screen: what it draws, and no more. The rest of the items' data stays here (a mark a
+-- script put on them is nobody's to read), and so does the id: that of someone's pockets is their citizen ID.
+-- Things beyond the present size, from a time when it was bigger, get slots to be taken out of.
+local function for_screen(inv, name: string)
+	local view = Inventory.public(inv)
+	view.id = name
+	for _, item in view.items do
+		item.metadata = for_page(item.metadata)
+		item.held = item.drawn and Core.weapons.held(inv.owner, definition(item.name).weapon) or nil
+		view.slots = math.max(view.slots, item.slot)
+	end
+	return view
+end
+
+-- Tells a player what came into their pockets and what left them, all that happened at
+-- once in one go. `inv.told`: what they know of; nil while they aren't playing.
+local function tell(inv)
+	if inv.telling or not inv.told then
+		return
+	end
+	inv.telling = true
+	set_timeout(60, function()
+		inv.telling = nil
+		local source, before = inv.owner and inv.owner.source, inv.told
+		if not source or not before then
+			return
+		end
+		local after = Inventory.totals(inv)
+		inv.told = after
+		local news = {}
+		local function look(name: string)
+			local by = (after[name] or 0) - (before[name] or 0)
+			if by ~= 0 then
+				local def = definition(name)
+				table.insert(news, { name = name, label = def and def.label or name, by = by })
+			end
+		end
+		for name in after do
+			look(name)
+		end
+		for name in before do
+			if not after[name] then
+				look(name)
+			end
+		end
+		if #news > 0 then
+			table.sort(news, function(a, b)
+				return a.label < b.label
+			end)
+			net.emit(source, "nextm:client:items", news)
+		end
+	end)
+end
+
+-- From here on, changes are news to them.
+function Inventory.watch(inv)
+	inv.told = Inventory.totals(inv)
+end
+
+-- Shows it again to whoever is looking, when only its look changed.
+function Inventory.refresh(inv)
+	for source in inv.viewers do
+		Inventory.show(source)
+	end
+end
+
+-- Saves it and tells whoever is looking.
+local function changed(inv)
+	inv.usedAt = now()
+	tell(inv)
+	if not inv.frozen and not inv.onGround then
+		Core.db.touch("inventory:" .. inv.id, function()
+			return "INSERT INTO nextm_inventories(id, items, updated_at) VALUES(?, ?, ?) ON CONFLICT(id) DO UPDATE SET items = excluded.items, updated_at = excluded.updated_at",
+				{ inv.id, saved(inv), os.time() }
+		end)
+	end
+	if inv.owner then
+		Core.weapons.check(inv.owner)
+		Core.characters.update(inv.owner, "items")
+	end
+	for source in inv.viewers do
+		Inventory.show(source)
+	end
+	if inv.onGround then
+		inv.onGround() -- a pile on the ground (server/drops.luau): not saved, and gone once it is empty
+	end
+end
+
+-- The slots `count` of an item would go to, or nil and why not.
+-- {{slot, count, metadata}}, nothing is changed yet.
+local function plan(inv, name: string, count: number, metadata, slot: number?)
+	if inv.frozen then
+		return nil, "database" -- it can't be saved: what went in would be gone after a restart
+	end
+	local def = definition(name)
+	if not def then
+		return nil, "unknown_item"
+	end
+	local why = misfit(inv, name) or (inv.owner and def.holds and count > 1 and "one_bag") or nil
+	if why then
+		return nil, why
+	end
+	if Inventory.weight(inv) + def.weight * count > inv.maxWeight then
+		return nil, "too_heavy"
+	end
+	if slot then
+		local there = inv.items[slot]
+		if slot < 1 or slot > inv.slots then
+			return nil, "no_room"
+		end
+		if there and not (def.stack and there.name == name and Core.same(there.metadata, metadata)) then
+			return nil, "no_room"
+		end
+		if not def.stack and count > 1 then
+			return nil, "no_room"
+		end
+		return { { slot = slot, count = count, metadata = metadata } }
+	end
+	if def.stack then
+		for s = 1, inv.slots do
+			local item = inv.items[s]
+			if item and item.name == name and Core.same(item.metadata, metadata) then
+				return { { slot = s, count = count, metadata = metadata } }
+			end
+		end
+	end
+	local steps = {}
+	local left = def.stack and 1 or count
+	for s = 1, inv.slots do
+		if left == 0 then
+			break
+		end
+		if not inv.items[s] then
+			table.insert(steps, { slot = s, count = def.stack and count or 1, metadata = metadata })
+			left -= 1
+		end
+	end
+	if left > 0 then
+		return nil, "no_room"
+	end
+	return steps
+end
+
+local function place(inv, name: string, steps)
+	local def = definition(name)
+	for _, step in steps do
+		local there = inv.items[step.slot]
+		if there then
+			there.count += step.count
+		else
+			local metadata = Core.copy(step.metadata)
+			-- Something with its own history: a weapon gets a serial number.
+			if def.weapon and not def.stack and not (metadata and metadata.serial) then
+				metadata = metadata or {}
+				metadata.serial = Core.randomCode(8)
+			end
+			inv.items[step.slot] = { name = name, count = step.count, metadata = metadata, uid = step.uid }
+			settle(inv, inv.items[step.slot])
+		end
+	end
+end
+
+local function good_count(count: any): number?
+	return type(count) == "number" and NextM.int(count, 1, 1000000) or nil
+end
+
+local function depth_of(value: any, deep: number): number
+	if type(value) ~= "table" or deep > 12 then
+		return deep
+	end
+	local most = deep
+	for _, v in value do
+		most = math.max(most, depth_of(v, deep + 1))
+	end
+	return most
+end
+
+-- Plain data, small and shallow: it is saved inside the whole inventory.
+local function good_metadata(metadata: any): boolean
+	if metadata == nil then
+		return true
+	end
+	if type(metadata) ~= "table" or depth_of(metadata, 1) > 10 then
+		return false
+	end
+	local ok, text = pcall(json.encode, metadata)
+	return ok and #text <= 4000
+end
+
+function Inventory.canCarry(inv, name, count)
+	local n = good_count(count)
+	if not n then
+		return nil, "invalid_amount"
+	end
+	local steps, why = plan(inv, name, n)
+	if not steps then
+		return nil, why
+	end
+	return true
+end
+
+function Inventory.add(inv, name, count, metadata, slot)
+	local n = good_count(count)
+	if not n then
+		return nil, "invalid_amount"
+	end
+	if not good_metadata(metadata) then
+		return nil, "invalid_metadata"
+	end
+	if metadata and next(metadata) == nil then
+		metadata = nil
+	end
+	local steps, why = plan(inv, name, n, metadata, slot)
+	if not steps then
+		return nil, why
+	end
+	place(inv, name, steps)
+	changed(inv)
+	return true
+end
+
+-- Several at once, all or none. list = {{name, count, metadata?}}.
+-- `before` runs once everything is known to fit; returning nil and a reason
+-- there stops it all (the money of a purchase).
+function Inventory.addAll(inv, list, before)
+	-- Tried on a copy: later items have to fit beside the earlier ones.
+	local trial = { slots = inv.slots, maxWeight = inv.maxWeight, items = Core.copy(inv.items), frozen = inv.frozen, owner = inv.owner, inBag = inv.inBag }
+	local all = {}
+	for _, entry in list do
+		local n = good_count(entry.count)
+		if not n then
+			return nil, "invalid_amount"
+		end
+		if not good_metadata(entry.metadata) then
+			return nil, "invalid_metadata"
+		end
+		local steps, why = plan(trial, entry.name, n, entry.metadata)
+		if not steps then
+			return nil, why
+		end
+		if #steps == 1 then
+			steps[1].uid = entry.uid
+		end
+		place(trial, entry.name, steps)
+		table.insert(all, { name = entry.name, steps = steps })
+	end
+	if before then
+		local ok, why = before()
+		if not ok then
+			return nil, why
+		end
+	end
+	for _, entry in all do
+		place(inv, entry.name, entry.steps)
+	end
+	changed(inv)
+	return true
+end
+
+-- An empty one that isn't in the database yet: a new character's pockets.
+function Inventory.fresh(id: string, options)
+	local inv = new(id, options)
+	open[id], alive[id] = inv, inv
+	return inv
+end
+
+local function take(inv, slot: number, count: number)
+	local item = inv.items[slot]
+	item.count -= count
+	if item.count <= 0 then
+		inv.items[slot] = nil
+	end
+end
+
+-- Out of `inv`, or nil and why not. Nobody is told and nothing saved yet. `metadata`, with a slot: what is in it must
+-- be exactly that one, not another of the same name put there meanwhile.
+local function pull(inv, name, count, slot, metadata)
+	local n = good_count(count)
+	if not n then
+		return nil, "invalid_amount"
+	end
+	if slot then
+		local item = inv.items[slot]
+		if not item or item.name ~= name or item.count < n then
+			return nil, "not_enough_items"
+		end
+		if metadata ~= nil and not Core.same(item.metadata or {}, metadata) then
+			return nil, "not_enough_items"
+		end
+		take(inv, slot, n)
+	else
+		if type(name) ~= "string" or Inventory.count(inv, name) < n then
+			return nil, "not_enough_items"
+		end
+		for s = inv.slots, 1, -1 do
+			local item = inv.items[s]
+			if item and item.name == name and n > 0 then
+				local part = math.min(n, item.count)
+				take(inv, s, part)
+				n -= part
+			end
+		end
+		-- Slots beyond the present size, from a time when it was bigger.
+		for s, item in Core.copy(inv.items) do
+			if item.name == name and n > 0 then
+				local part = math.min(n, item.count)
+				take(inv, s, part)
+				n -= part
+			end
+		end
+	end
+	return true
+end
+
+-- Takes `count` of an item, from `slot` only if given.
+function Inventory.remove(inv, name, count, slot)
+	local ok, why = pull(inv, name, count, slot)
+	if ok then
+		changed(inv)
+	end
+	return ok, why
+end
+
+-- Some things out and others in, all or nothing: what leaves makes room for what comes.
+-- takes = {{name, count, slot?, metadata?}}, gives = {{name, count, metadata?}}.
+function Inventory.exchange(inv, takes, gives)
+	local trial = { slots = inv.slots, maxWeight = inv.maxWeight, items = Core.copy(inv.items), owner = inv.owner, inBag = inv.inBag }
+	for _, entry in takes do
+		local ok, why = pull(trial, entry.name, entry.count, entry.slot, entry.metadata)
+		if not ok then
+			return nil, why
+		end
+	end
+	for _, entry in gives do
+		local n = good_count(entry.count)
+		if not n then
+			return nil, "invalid_amount"
+		end
+		if not good_metadata(entry.metadata) then
+			return nil, "invalid_metadata"
+		end
+		local metadata = entry.metadata
+		if metadata and next(metadata) == nil then
+			metadata = nil
+		end
+		local steps, why = plan(trial, entry.name, n, metadata)
+		if not steps then
+			return nil, why
+		end
+		place(trial, entry.name, steps)
+	end
+	inv.items = trial.items
+	for _, item in inv.items do
+		settle(inv, item)
+	end
+	changed(inv)
+	return true
+end
+
+-- How many there are of each thing in both, and whether every slot holds a whole number of something.
+local function weigh_up(a, b): ({ [string]: number }, boolean)
+	local totals, sound = Inventory.totals(a), true
+	if b ~= a then
+		for name, n in Inventory.totals(b) do
+			totals[name] = (totals[name] or 0) + n
+		end
+	end
+	for _, inv in if b ~= a then { a, b } else { a } do
+		for _, item in inv.items do
+			sound = sound and NextM.int(item.count, 1) ~= nil
+		end
+	end
+	return totals, sound
+end
+
+-- Whatever goes from one inventory to another goes through here: as much must be there after as before. If it isn't, or
+-- if something broke half way, both are put back as they were, and the console says so.
+local function exactly(a, b, fn, ...)
+	local before = weigh_up(a, b)
+	local items_a, items_b = Core.copy(a.items), Core.copy(b.items)
+	local result = table.pack(pcall(fn, ...))
+	local after, sound = weigh_up(a, b)
+	if result[1] and sound and Core.same(before, after) then
+		return table.unpack(result, 2, result.n)
+	end
+	a.items = items_a
+	if b ~= a then
+		b.items = items_b
+	end
+	for _, inv in if b ~= a then { a, b } else { a } do
+		for _, item in inv.items do
+			settle(inv, item)
+		end
+		pcall(changed, inv)
+	end
+	print(`inventory: a move between {a.id} and {b.id} was undone: {if result[1] then "it would have changed how much there is" else tostring(result[2])}`)
+	return nil, "failed"
+end
+
+-- Moves part or all of a slot, within one inventory or to another. Onto a
+-- different item: the two change places, if both fit.
+local function move(from, from_slot, to, to_slot, count)
+	local item = type(from_slot) == "number" and from.items[from_slot]
+	if not item then
+		return nil, "not_enough_items"
+	end
+	local n = good_count(count or item.count)
+	if not n or n > item.count then
+		return nil, "invalid_amount"
+	end
+	local target = type(to_slot) == "number" and NextM.int(to_slot, 1, to.slots)
+	if not target or (from == to and from_slot == target) then
+		return nil, "no_room"
+	end
+	if to.frozen then
+		return nil, "database"
+	end
+	local there = to.items[target]
+	-- One this server has no more can be put elsewhere in the same place, so that it is in nobody's way.
+	local def = definition(item.name) or (from == to and { weight = 0 } or nil)
+	if not def or (there and from ~= to and not definition(there.name)) then
+		return nil, "unknown_item"
+	end
+	if from ~= to then
+		local why = misfit(to, item.name, there) or (there and misfit(from, there.name, item)) or nil
+		if why then
+			return nil, why
+		end
+	end
+	local merge = there ~= nil and def.stack and there.name == item.name and Core.same(there.metadata, item.metadata)
+	if there and not merge then
+		if n ~= item.count then
+			return nil, "no_room"
+		end
+		if from ~= to then
+			local other = definition(there.name)
+			local mine, theirs = def.weight * item.count, (other and other.weight or 0) * there.count
+			if
+				Inventory.weight(to) - theirs + mine > to.maxWeight
+				or Inventory.weight(from) - mine + theirs > from.maxWeight
+			then
+				return nil, "too_heavy"
+			end
+		end
+		from.items[from_slot], to.items[target] = there, item
+		settle(from, there)
+		settle(to, item)
+	else
+		if from ~= to and Inventory.weight(to) + def.weight * n > to.maxWeight then
+			return nil, "too_heavy"
+		end
+		take(from, from_slot, n)
+		if merge then
+			there.count += n
+		else
+			to.items[target] = { name = item.name, count = n, metadata = Core.copy(item.metadata), uid = item.uid }
+			settle(to, to.items[target])
+		end
+	end
+	changed(from)
+	if from ~= to then
+		changed(to)
+	end
+	return true
+end
+
+function Inventory.move(from, from_slot, to, to_slot, count)
+	return Core.db.atomic(exactly, from, to, move, from, from_slot, to, to_slot, count)
+end
+
+-- To the first place that takes it, whole or not at all.
+local function give(from, slot, to, count)
+	local item = type(slot) == "number" and from.items[slot]
+	local n = item and good_count(count or item.count)
+	if not item or not n or n > item.count then
+		return nil, "not_enough_items"
+	end
+	local steps, why = plan(to, item.name, n, item.metadata)
+	if not steps then
+		return nil, why
+	end
+	local name = item.name
+	if #steps == 1 then
+		steps[1].uid = item.uid
+	end
+	take(from, slot, n)
+	place(to, name, steps)
+	changed(from)
+	changed(to)
+	return true
+end
+
+function Inventory.give(from, slot, to, count)
+	return Core.db.atomic(exactly, from, to, give, from, slot, to, count)
+end
+
+-- Everything in `from`, each thing whole into the first of `into` that takes it (a bag, then the pockets): all of it, or
+-- nothing and why. Tried on copies first, so later things fit beside earlier ones; then moved the usual way, two at a
+-- time. Nothing waits in between. The answer: true, and {[inventory] = number of things put there}.
+function Inventory.collect(from, into)
+	local copies = {}
+	for i, inv in into do
+		-- No id, as for addAll's trial: what is placed on a copy isn't written down as being anywhere.
+		copies[i] = { slots = inv.slots, maxWeight = inv.maxWeight, items = Core.copy(inv.items), frozen = inv.frozen, owner = inv.owner, inBag = inv.inBag }
+	end
+	local slots = {}
+	for slot in from.items do
+		table.insert(slots, slot)
+	end
+	table.sort(slots)
+	if #slots == 0 then
+		return nil, "not_enough_items"
+	end
+	local moves, why = {}, nil
+	for _, slot in slots do
+		local item = from.items[slot]
+		local where = nil
+		for i, copy in copies do
+			local steps
+			steps, why = plan(copy, item.name, item.count, item.metadata)
+			if steps then
+				place(copy, item.name, steps)
+				where = i
+				break
+			end
+		end
+		if not where then
+			return nil, why or "no_room"
+		end
+		table.insert(moves, { slot = slot, count = item.count, to = into[where] })
+	end
+	local put = {}
+	local ok, reason = Core.db.atomic(function()
+		for _, m in moves do
+			local done, no = exactly(from, m.to, give, from, m.slot, m.to, m.count)
+			if not done then
+				return nil, no
+			end
+			put[m.to] = (put[m.to] or 0) + 1
+		end
+		return true
+	end)
+	if not ok then
+		return nil, reason
+	end
+	return true, put
+end
+
+-- By name, from whichever slots have it, each with its own metadata.
+function Inventory.transfer(from, to, name: any, count: any)
+	local n = good_count(count)
+	if not n then
+		return nil, "invalid_amount"
+	end
+	if type(name) ~= "string" or Inventory.count(from, name) < n then
+		return nil, "not_enough_items"
+	end
+	local list, left = {}, n
+	local slots = {}
+	for slot in from.items do
+		table.insert(slots, slot) -- also those beyond its size
+	end
+	table.sort(slots)
+	for _, slot in slots do
+		local item = from.items[slot]
+		if item.name == name and left > 0 then
+			local part = math.min(left, item.count)
+			table.insert(list, { name = name, count = part, metadata = item.metadata, uid = item.uid, slot = slot })
+			left -= part
+		end
+	end
+	if left > 0 then
+		return nil, "not_enough_items"
+	end
+	return Core.db.atomic(exactly, from, to, Inventory.addAll, to, list, function()
+		for _, part in list do
+			take(from, part.slot, part.count)
+		end
+		changed(from)
+		return true
+	end)
+end
+
+function Inventory.setMetadata(inv, slot, metadata)
+	local item = type(slot) == "number" and inv.items[slot]
+	if not item then
+		return nil, "not_enough_items"
+	end
+	if not good_metadata(metadata) then
+		return nil, "invalid_metadata"
+	end
+	if inv.frozen then
+		return nil, "database"
+	end
+	-- Nothing in it is the same as none: else the two would never share a slot.
+	item.metadata = if metadata and next(metadata) ~= nil then metadata else nil
+	changed(inv)
+	return true
+end
+
+function Inventory.clear(inv)
+	table.clear(inv.items)
+	changed(inv)
+	return true
+end
+
+-- Waits. The inventory `id`, from memory or the database. A character's
+-- pockets ("player:<citizen id>") are loaded with the character.
+function Inventory.acquire(id: string, options)
+	local inv = open[id] or alive[id]
+	open[id] = inv
+	if inv then
+		inv.usedAt = now()
+		if options and not inv.owner then
+			inv.label = options.label or inv.label
+			inv.slots = options.slots or inv.slots
+			inv.maxWeight = options.maxWeight or inv.maxWeight
+		end
+		return inv
+	end
+	if loading[id] then
+		return NextM.await(function(resolve)
+			table.insert(loading[id], resolve)
+		end)
+	end
+	local waiting = {}
+	loading[id] = waiting
+	local text, why = Core.db.scalar("SELECT items FROM nextm_inventories WHERE id = ?", { id })
+	if not why then
+		inv = new(id, options or {})
+		fill(inv, text)
+		open[id], alive[id] = inv, inv
+		if inv.cleaned then
+			inv.cleaned = nil
+			changed(inv) -- or the copy comes back with the next reading
+		end
+	end
+	loading[id] = nil
+	for _, resolve in waiting do
+		resolve(inv, why)
+	end
+	return inv, why
+end
+
+function Inventory.drop(id: string)
+	open[id] = nil
+end
+
+-- A thing with its number, as it was written down. Nil when that number is somewhere already: it would be a copy.
+function Inventory.back(inv, item): boolean?
+	if type(item.uid) ~= "string" or holder_of(item.uid, inv) then
+		return nil
+	end
+	inv.items[1] = { name = item.name, count = 1, metadata = item.metadata, uid = item.uid }
+	settle(inv, inv.items[1])
+	return true
+end
+
+-- What is in it, as plain data with every thing's number: to be written down, and put back by `asItWas`.
+function Inventory.list(inv)
+	local list = {}
+	for slot, item in inv.items do
+		table.insert(list, { slot = slot, name = item.name, count = item.count, metadata = Core.copy(item.metadata), uid = item.uid })
+	end
+	return list
+end
+
+-- Exactly that again, and nothing else. What has a number is taken out of wherever it is now.
+function Inventory.asItWas(inv, list)
+	for _, entry in list do
+		local other = entry.uid and holder_of(entry.uid, inv)
+		if other then
+			for slot, item in other.items do
+				if item.uid == entry.uid then
+					other.items[slot] = nil
+				end
+			end
+			changed(other)
+		end
+	end
+	inv.items = {}
+	for _, entry in list do
+		inv.items[entry.slot] = { name = entry.name, count = entry.count, metadata = Core.copy(entry.metadata), uid = entry.uid }
+		settle(inv, inv.items[entry.slot])
+	end
+	changed(inv)
+end
+
+-- The bag in somebody's pockets, or nil.
+function Inventory.bag(inv)
+	for slot, item in inv.items do
+		if holds(item.name) then
+			return item, slot
+		end
+	end
+	return nil
+end
+
+-- Waits. What is in a bag, or nil and why.
+function Inventory.contents(item)
+	local h = item and holds(item.name)
+	if not h or not item.uid then
+		return nil, "not_found"
+	end
+	return Inventory.acquire(IN_BAG .. item.uid, { label = definition(item.name).label, slots = h.slots, maxWeight = h.maxWeight })
+end
+
+-- It is no more: whoever looked at it goes on with their own pockets.
+function Inventory.gone(inv)
+	for source in table.clone(inv.viewers) do
+		local s = Core.sessions[source]
+		if s and s.looking and s.looking.other == inv then
+			s.looking.other = nil
+			Inventory.show(source)
+		end
+	end
+	table.clear(inv.viewers)
+	open[inv.id] = nil
+end
+
+-- Who stands close enough to be given something, and the same as one text to compare.
+local function near(source: number): ({ { id: number, name: string } }, string)
+	local list, ids = {}, {}
+	for _, p in NextM.nearbyPlayers(source, Config.money.giveDistance) do
+		table.insert(list, { id = p.source, name = p.fullname })
+		table.insert(ids, p.source)
+	end
+	table.sort(ids)
+	return list, table.concat(ids, ",")
+end
+
+-- What the player has on screen: their pockets, and `other` beside them. Sent once for all that changes at the
+-- same moment: a thing moved from one to the other changes both.
+local soon = {}
+function Inventory.show(source: number)
+	if soon[source] then
+		return
+	end
+	soon[source] = true
+	set_timeout(0, function()
+		soon[source] = nil
+		local s = Core.sessions[source]
+		if not s or not s.character or not s.looking then
+			return
+		end
+		local people, ids = near(source)
+		s.looking.near = ids
+		net.emit(source, "nextm:client:inventory", {
+			open = true,
+			player = for_screen(s.character.inventory, "pockets"),
+			other = s.looking.other and for_screen(s.looking.other, `other-{s.looking.n}`) or nil,
+			nearby = people,
+			drop = Core.drops.enabled() or nil,
+		})
+	end)
+end
+
+local REACH = 8 -- metres from where it was opened, or from the person whose pockets they are
+
+-- Whether they still stand where they may reach into what they look at.
+local function within(source: number, looking): boolean
+	local me = player(source)
+	if not me or not me.pos then
+		return false
+	end
+	if looking.carried then -- their own bag is wherever they are, as long as they have it
+		local s = Core.sessions[source]
+		local bag = s and s.character and Inventory.bag(s.character.inventory)
+		return bag ~= nil and bag.uid == looking.carried
+	elseif looking.still and not looking.still() then
+		return false -- a bag on the ground that somebody has taken
+	end
+	local owner = looking.other.owner
+	if owner then
+		-- Someone's pockets go where they go, and with them when they leave.
+		local them = owner.source and player(owner.source)
+		return them ~= nil and them.pos ~= nil and them.zone == me.zone and NextM.distance(me.pos, them.pos) <= REACH
+	end
+	return me.zone == looking.zone and NextM.distance(me.pos, looking.at) <= (looking.reach or REACH)
+end
+
+local opened = 0
+-- `far`: for the staff, who may look from anywhere. They still have to go there to move something.
+-- `spot`: {at, zone, reach, still?}, where it is, when that isn't where they stand; or {carried}, the number of their bag.
+function Inventory.open(source: number, other, far: boolean?, spot)
+	local s = Core.sessions[source]
+	if not s or not s.character then
+		return nil, "offline"
+	end
+	opened += 1
+	local looking = { other = other, far = far == true or nil, n = opened }
+	if other then
+		local me = player(source)
+		if not me or not me.pos then
+			return nil, "offline"
+		end
+		looking.at, looking.zone = me.pos, me.zone
+		if spot then
+			looking.at, looking.zone, looking.reach = spot.at or me.pos, spot.zone or me.zone, spot.reach
+			looking.still, looking.carried = spot.still, spot.carried
+		end
+		if not far and not within(source, looking) then
+			return nil, "too_far"
+		end
+	end
+	Inventory.close(source, true)
+	s.looking = looking
+	s.character.inventory.viewers[source] = true
+	if other then
+		other.viewers[source] = true
+	end
+	Inventory.show(source)
+	return true
+end
+
+-- Their pockets, and beside them what lies on the ground there, else their bag if they have one.
+function Inventory.pockets(source: number)
+	local s = Core.sessions[source]
+	local c = s and s.character
+	local pile = c and Core.drops.near(source)
+	if pile and Inventory.open(source, pile.inv, false, Core.drops.spot(pile)) then
+		return true
+	end
+	local bag = c and Inventory.bag(c.inventory)
+	if not bag then
+		return Inventory.open(source, nil)
+	end
+	local uid = bag.uid
+	NextM.thread(function()
+		local inside = Inventory.contents(bag)
+		-- After a wait: still them, with their hands, and with that bag?
+		local s2, c2 = Inventory.hands(source)
+		if not s2 or c2 ~= c then
+			return
+		end
+		local now_ = Inventory.bag(c.inventory)
+		if inside and now_ and now_.uid == uid then
+			Inventory.open(source, inside, false, { carried = uid })
+		else
+			Inventory.open(source, nil)
+		end
+	end)
+	return true
+end
+
+function Inventory.close(source: number, quiet: boolean?)
+	local s = Core.sessions[source]
+	if not s or not s.looking then
+		return
+	end
+	local other = s.looking.other
+	s.looking = nil
+	if s.character then
+		s.character.inventory.viewers[source] = nil
+	end
+	if other then
+		other.viewers[source] = nil
+	end
+	if not quiet then
+		net.emit(source, "nextm:client:inventory", { open = false })
+	end
+end
+
+-- Stashes nobody has touched for a while leave memory; they are in the database.
+function Inventory.sweep()
+	local t = now()
+	local gone = {}
+	for id, inv in open do
+		if not inv.owner and next(inv.viewers) == nil and t - inv.usedAt > 600 then
+			table.insert(gone, id)
+		end
+	end
+	for _, id in gone do
+		open[id] = nil
+	end
+end
+
+---------------------------------------------------------------------------
+-- From players' games. Nothing here is believed: the server has the slots.
+---------------------------------------------------------------------------
+
+local function session(source: number)
+	local s = Core.sessions[source]
+	local meta = s and s.character and s.character.metadata
+	if meta and not meta.isDead and not meta.cuffed then
+		return s, s.character
+	end
+	return nil
+end
+
+-- Their session and character, while they may use their hands.
+Inventory.hands = session
+
+-- Once a second: what they have open closes when they walk away from it, go down or are cuffed, and shows who has
+-- come near or gone.
+function Inventory.look()
+	for source, s in Core.sessions do
+		local looking = s.looking
+		if looking and s.character then
+			-- Another weapon in the hand, by the wheel: the mark on it moves along.
+			local p = player(source)
+			local hand = p and p.weapon or nil
+			if looking.hand ~= hand then
+				if looking.hand ~= nil then
+					Inventory.show(source)
+				end
+				looking.hand = hand
+			end
+			local here = not looking.other or looking.far or within(source, looking)
+			if not session(source) or (not here and not looking.carried) then
+				Inventory.close(source)
+			elseif not here then
+				-- Their bag is gone; their pockets stay open.
+				looking.other.viewers[source] = nil
+				looking.other, looking.carried = nil, nil
+				Inventory.show(source)
+			elseif looking.near then
+				local _, ids = near(source)
+				if ids ~= looking.near then
+					Inventory.show(source)
+				end
+			end
+		end
+	end
+end
+
+-- More in a second than anyone's hands do. The platform drops the rest before it costs anything.
+if type(net.limit) == "function" then
+	for name, count in { open = 5, close = 10, move = 20, use = 5, give = 5, destroy = 10, drop = 5 } do
+		net.limit("nextm:inv:" .. name, count, 1000)
+	end
+	on("net_limited", function(source, name)
+		if type(name) == "string" and name:sub(1, 8) == "nextm:inv:" then
+			Inventory.show(source) -- their screen may be waiting for it
+		end
+	end)
+end
+
+local function refuse(source: number, why: string?)
+	if why then
+		Core.tell(source, "error." .. why, nil, "error")
+	end
+	Inventory.show(source)
+end
+
+net.on("nextm:inv:open", function(source)
+	local s = session(source)
+	if s and NextM.cooldown(source, "inventory", 0.3) then
+		Inventory.pockets(source)
+	end
+end)
+
+net.on("nextm:inv:close", function(source)
+	Inventory.close(source, true)
+end)
+
+-- "player" or "other", for this player, as long as they stand where they opened it.
+local function side(s, source: number, which: any)
+	if which == "player" then
+		return s.character.inventory
+	end
+	local looking = s.looking
+	if which ~= "other" or not looking or not looking.other then
+		return nil
+	end
+	if not within(source, looking) then
+		if looking.far then
+			refuse(source, "too_far")
+		else
+			Inventory.close(source)
+		end
+		return nil
+	end
+	return looking.other
+end
+
+net.on("nextm:inv:move", function(source, from, from_slot, to, to_slot, count)
+	local s = session(source)
+	if not s then
+		return
+	end
+	local a, b = side(s, source, from), side(s, source, to)
+	if not a or not b then
+		return
+	end
+	local ok, why
+	if to_slot == 0 and a ~= b then
+		ok, why = Inventory.give(a, from_slot, b, count) -- wherever it fits
+	else
+		ok, why = Inventory.move(a, from_slot, b, to_slot, count)
+	end
+	if not ok then
+		refuse(source, why)
+	elseif a ~= b then
+		Core.debug(`inventory: #{source} moved from {a.id} to {b.id}`)
+		if (a.inBag or b.inBag) and not s.busyHands then
+			-- The hand goes in and out once for all that is moved in a moment.
+			s.busyHands = true
+			set_timeout(1500, function()
+				s.busyHands = nil
+			end)
+			Core.anims.play(source, if b.inBag then "bag_in" else "bag_out")
+		end
+	end
+end)
+
+net.on("nextm:inv:destroy", function(source, slot, count)
+	local s, c = session(source)
+	if not s then
+		return
+	end
+	local item = type(slot) == "number" and c.inventory.items[slot]
+	if item and holds(item.name) then
+		-- Never with things in it: they would be gone without a word.
+		NextM.thread(function()
+			local inside, why = Inventory.contents(item)
+			if not inside or next(inside.items) then
+				return refuse(source, why or "bag_not_empty")
+			end
+			if c.inventory.items[slot] == item then
+				Inventory.remove(c.inventory, item.name, 1, slot)
+			end
+		end)
+	elseif item then
+		local ok, why = Inventory.remove(c.inventory, item.name, count, slot)
+		if not ok then
+			refuse(source, why)
+		end
+	end
+end)
+
+net.on("nextm:inv:drop", function(source, slot, count)
+	local s, c = session(source)
+	if not s then
+		return
+	end
+	local ok, why = Core.drops.put(source, c, slot, count)
+	if not ok then
+		return refuse(source, why)
+	end
+	-- With nothing beside their pockets, the ground comes there.
+	local pile = s.looking and not s.looking.other and Core.drops.near(source)
+	if pile then
+		Inventory.open(source, pile.inv, false, Core.drops.spot(pile))
+	end
+end)
+
+net.on("nextm:inv:give", function(source, slot, count, target)
+	local s, c = session(source)
+	local them = type(target) == "number" and Core.sessions[target]
+	local other = them and them.character
+	if not s or not other or source == target then
+		return
+	end
+	local mine, theirs = player(source), player(target)
+	if not mine or not theirs or mine.zone ~= theirs.zone or NextM.distance(mine.pos, theirs.pos) > Config.money.giveDistance + 1 then
+		return refuse(source, "too_far")
+	end
+	local item = type(slot) == "number" and c.inventory.items[slot]
+	if not item then
+		return
+	end
+	local label = (definition(item.name) or { label = item.name }).label
+	local n = count or item.count
+	local ok, why = Inventory.give(c.inventory, slot, other.inventory, count)
+	if not ok then
+		return refuse(source, why)
+	end
+	Core.tell(source, "item.gave", { count = n, item = label, name = other.fullname }, "success")
+	Core.tell(target, "item.got", { count = n, item = label, name = c.fullname }, "info")
+end)
+
+-- Food and drink take as long as their gesture, and what says `ms` (a vest) that long, with a bar. Only what was
+-- finished is used up and counts. Waits: in a thread.
+local busy = {} -- player number -> true
+local function take(source: number, s, c, name: string, slot: number, label: string, use): boolean
+	local me = NextM.getPlayer(source)
+	if busy[source] or not me then
+		return false
+	end
+	local needs = use.hunger or use.thirst
+	local food = needs and (use.hunger or 0) >= (use.thirst or 0)
+	local kind = use.anim or (needs and (food and "eat" or "drink") or nil)
+	local text = if needs then (food and "item.eating" or "item.drinking") else (use.armour and "item.wearing" or "item.using")
+	busy[source] = true
+	if kind then
+		Core.anims.play(source, kind)
+	end
+	local ok, done = pcall(me.progress, me, { label = L(text, { item = label }), ms = tonumber(use.ms) or Core.anims.length(kind) })
+	busy[source] = nil
+	if not ok then
+		print(`using {name}: {done}`)
+	end
+	-- Some seconds went by: the same character, on their feet, who still has it?
+	if Core.sessions[source] ~= s or s.character ~= c then
+		return false
+	end
+	if not ok or not done or session(source) == nil then
+		Core.anims.stop(source)
+		return false
+	end
+	local there = c.inventory.items[slot]
+	return use.keep or (Inventory.remove(c.inventory, name, 1, there and there.name == name and slot or nil)) and true or false
+end
+
+local function use_slot(source: number, slot)
+	local s, c = session(source)
+	if not s or busy[source] or not NextM.cooldown(source, "use", 0.5) then
+		return
+	end
+	local item = type(slot) == "number" and c.inventory.items[slot]
+	local def = item and definition(item.name)
+	if not def or not def.usable then
+		return
+	end
+	local use = Core.registry.uses[item.name]
+	local slow = use and (use.hunger or use.thirst or use.ms)
+	if use and use.armour and (tonumber(c.metadata.armour) or 0) >= math.min(use.armour, 100) then
+		return refuse(source, "armour_on")
+	end
+	if slow and not take(source, s, c, item.name, slot, def.label or item.name, use) then
+		return
+	end
+	if use then
+		if use.ammo then
+			NextM.thread(function()
+				local used = { name = item.name, slot = slot, count = item.count, metadata = item.metadata }
+				local n, why = Core.rounds.load(source, c, slot)
+				if not n then
+					return refuse(source, why)
+				end
+				Core.tell(source, "rounds.loaded", { count = n }, "success")
+				emit("nextm:itemUsed", source, used)
+			end)
+			return
+		end
+		if use.weapon then
+			local ok, why = Core.weapons.use(source, use.weapon)
+			if not ok then
+				return refuse(source, why)
+			end
+		end
+		-- A throwable stays in the pockets until it is thrown: server/rounds.luau takes each one away then.
+		local throws = use.weapon ~= nil and Config.weaponHashes[use.weapon] ~= nil and Config.weaponHashes[use.weapon].thrown == true
+		if not use.keep and not slow and not throws then
+			local ok, why = Inventory.remove(c.inventory, item.name, 1, slot)
+			if not ok then
+				return refuse(source, why)
+			end
+		end
+		if use.anim and not slow then
+			Core.anims.play(source, use.anim)
+		end
+		for _, need in { "hunger", "thirst" } do
+			if use[need] then
+				Core.characters.addMeta(c, need, use[need], 0, 100)
+			end
+		end
+		if use.health then
+			net.emit(source, "nextm:body:heal")
+			emit("nextm:playerHealed", source)
+		end
+		if use.armour then
+			Core.life.armour(source, c, use.armour)
+		end
+	end
+	emit("nextm:itemUsed", source, { name = item.name, slot = slot, count = item.count, metadata = item.metadata })
+end
+net.on("nextm:inv:use", function(source, slot)
+	NextM.thread(use_slot, source, slot)
+end)

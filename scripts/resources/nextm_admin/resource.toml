@@ -1,0 +1,4 @@
+description = "NextM admin tools: noclip for staff"
+version = "0.1.0"
+server_scripts = ["server.luau"]
+client_scripts = ["client.luau"]

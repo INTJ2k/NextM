@@ -1,0 +1,15 @@
+[package]
+name = "pengvin-mod"
+# PengVIn's native mod ABI (pengvin_mod_entry, ABI 1.4): PengVIn's
+# crates/pengvin-mod (GPL-3.0-or-later), its src/ and include/ copied
+# unchanged from PengVIn's public repository on Radicle,
+# rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b, main at
+# bd66bedcb0c35edd55cee7e90a3a0a9e207dce47.
+# sixm uses it to run as a PengVIn mod on Linux.
+description = "Native mod ABI for PengVIn"
+version = "1.4.0"
+edition.workspace = true
+# Upstream's own floor: mods outside PengVIn build it with older toolchains.
+rust-version = "1.98"
+license = "GPL-3.0-or-later"
+publish = false

@@ -1,0 +1,2917 @@
+{
+ "_note": "Natives larp identified itself (headless IDA on the title + live calls). gen.py adds those the community database has no name for; an entry with \"refines\": true instead corrects a native the database names (its parameters, return and comment are ours: the layout this build really takes). Headings in this build are radians (0 north, counter-clockwise; facing (-sin h, cos h)). Model hashes are 64-bit (the title's model store at title+0x76D5CD0: a model's info +153 & 7 is its kind, 5 a vehicle, 6 a ped). Entity handles are 128-bit guids (two slots). Entries with \"tested\": false are not confirmed working in the game (their doc says so): check them with mod call before relying on them. The create natives (CREATE_PED, CREATE_VEHICLE) take the type of the box the new id is written into as a hidden argument (CREATE_PED slot 12, CREATE_VEHICLE byte 68h of the slots): pass 0x80000004 (built-in, 16 bytes). Left 0 the id overruns the box and the script memory sweep faults later (title+0x558F1EA).",
+ "FIRE": [
+  {"name": "ADD_EXPLOSION", "hash": "0x6256dacf8290a709", "return_type": "void", "params": [{"type": "Vector3", "name": "pos"}, {"type": "int", "name": "kind"}, {"type": "float", "name": "scale"}, {"type": "bool", "name": "audible"}, {"type": "bool", "name": "invisible"}, {"type": "float", "name": "shake"}], "refines": true, "tested": true, "comment": "Finding from SixMP's research (Kane & Kai, CC BY 4.0): thrown-weapons.md. Live 2026-12-26: kind 0 a grenade blast, 1 a sticky bomb blast, 2 molotov fire, 53 a flash, each seen and heard 25 m away. Damage scale 0 hurts nobody: a grenade on the player's own spot left health at 199, did not knock them over and only shook the camera (shake 1.0); another 3 m from a car did no damage seen. Other kinds not checked."},
+  {"name": "IS_EXPLOSION_IN_SPHERE", "hash": "0x27d3446f29d227b9", "return_type": "bool", "params": [{"type": "int", "name": "kind"}, {"type": "Vector3", "name": "pos"}, {"type": "float", "name": "radius"}], "refines": true, "tested": true, "comment": "Live 2026-12-26, polled every 0.15 s after a blast: true at about 0.1 s for kind -1 (any kind) and for kind 1 after a sticky bomb, false from about 0.3 s on and 2 s later. So it sees a blast only briefly: ask it every frame."}
+ ],
+ "PATH": [
+  {"name": "GET_APPROX_HEIGHT_FOR_POINT", "hash": "0x12754704d63db404", "return_type": "float", "params": [{"type": "float", "name": "x"}, {"type": "float", "name": "y"}], "comment": "Live 2026-12-23: the coarse height of the game's own map anywhere, without loading it (title+0x4BCA620). Steps of 2.77 m; open sea reads 2.55, a place off its grid (east of x 5000 or so) -302.", "refines": true, "tested": true},
+  {"name": "GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", "hash": "0x34dbccabdc3002b3", "comment": "Slots from the code (title+0x445DBE0): position (2 slots), pointer to the found position (16 bytes), pointer to its heading, int flags. Not working yet: live 2026-12-23 it answered false and wrote zeros, also with nodes loaded 56 m away. The nodes themselves can be read: store pointer at title+0xA9E88C0, 60 x 80 regions of 512 m from (-15360, -20480), a region's pointer at store+0xC30, 0x34 bytes a node, position first; 12 of 12 lay on the ground.", "refines": true, "tested": false}
+ ],
+ "PED": [
+  {"name": "SET_PED_SWEAT", "hash": "0xa69c82e0d84fbfa0", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "float", "name": "sweat"}], "comment": "Live 2026-12-23 on the player: 100 visibly sweaty, 0 not. FiveM's SetPedSweat.", "refines": true, "tested": true},
+  {"name": "SET_PED_USING_ACTION_MODE", "hash": "0x1f04ac9828a5330a", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "bool", "name": "using"}, {"type": "int", "name": "time"}], "comment": "Live 2026-12-23 on the player, time -1: true holds the crouched combat walk and IS_PED_USING_ACTION_MODE reads true; false lets it go and the walk is as before. The game did not switch it on by itself while aiming and shooting (20 s polled, twice).", "refines": true, "tested": true},
+  {"name": "IS_PED_USING_ACTION_MODE", "hash": "0x2f7a08baff18cb97", "return_type": "bool", "params": [{"type": "Ped", "name": "ped"}], "comment": "Live 2026-12-23 on the player: false before, true after SET_PED_USING_ACTION_MODE true, false after false.", "refines": true, "tested": true},
+  {"name": "SET_PED_MAX_TIME_IN_WATER", "hash": "0xf99deec2bc37ae96", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "float", "name": "seconds"}], "comment": "Live 2026-12-23 on the player: the time in water before harm, also swimming at the surface: 5 hurt after about 5 s, 60 after about 60 s.", "refines": true, "tested": true},
+  {"name": "SET_PED_MAX_TIME_UNDERWATER", "hash": "0xd7261add945bd73a", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "float", "name": "seconds"}], "comment": "Live 2026-12-23 on the player (time in water 600): 5 hurt after about 5 s under water, 60 the breath ran out much more slowly. FiveM's SetPedMaxTimeUnderwater.", "refines": true, "tested": true},
+  {"name": "SET_PED_CAN_HEAD_IK", "hash": "0xd3aacf233ee3e7f6", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "toggle"}], "comment": "Live 2026-12-23 on the player: 0, the head no longer turned to people near or with the camera; 1, it did again.", "refines": true, "tested": true},
+  {"name": "SET_PED_WETNESS_HEIGHT", "hash": "0x2da8e55fbb349bb8", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "float", "name": "height"}], "comment": "Live 2026-12-23 on the player, dry before: 1.0 and 2.0 showed no wetness. _SET_PED_WETNESS_AMOUNT wets.", "refines": true, "tested": false},
+  {"name": "SET_PED_CAN_ARM_IK", "hash": "0xec4b37be93c4b292", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "toggle"}], "comment": "Live 2026-12-23 on the player: 0 changed nothing seen holding or aiming a pistol or a rifle.", "refines": true, "tested": false},
+  {"name": "SET_PED_CAN_PLAY_AMBIENT_ANIMS", "hash": "0x66da58f19c8c2ecb", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "bool", "name": "toggle"}], "comment": "Live 2026-12-23 on the player: standing still 30 s, the idle moves looked the same with false and true.", "refines": true, "tested": false},
+  {"name": "_SET_PED_WETNESS_AMOUNT", "hash": "0x8f175d3406300a44", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "float", "name": "amount"}], "comment": "Live 2026-12-23 on the player: 1.0 makes the character visibly wet at once, three times.", "refines": true, "tested": true},
+  {"name": "CLEAR_PED_WETNESS", "hash": "0x255bc181638df889", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}], "comment": "Live 2026-12-23 on the player: dry at once after _SET_PED_WETNESS_AMOUNT, twice. FiveM's ClearPedWetness.", "refines": true, "tested": true},
+  {"name": "CLEAR_PED_BLOOD_DAMAGE", "hash": "0x5a5ba7e8701dd98a", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}], "comment": "Live 2026-12-23 on the player: takes the blood of a fall off at once, and the earth of a fall on skin and clothes too (that earth fades by itself over some seconds; called 10 s after a fall the rest went at once). FiveM's ClearPedBloodDamage and ClearPedEnvDirt.", "refines": true, "tested": true},
+  {"name": "CLEAR_PED_ENV_DIRT", "hash": "0x597bad5a9a7a26aa", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}], "comment": "Live 2026-12-23 on the player: taken, but changed nothing seen, twice (earth on the trousers from walking, earth on skin and clothes from a fall). Use CLEAR_PED_BLOOD_DAMAGE.", "refines": true, "tested": false},
+  {"name": "_SET_PED_DAMAGE_CLEANLINESS", "hash": "0xfe57f85a8ad78dfe", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "cleanliness"}], "comment": "Live 2026-12-23 on the player: 0 read back 0 (from 3) with _GET_PED_DAMAGE_CLEANLINESS, a fall did not change it, and nothing was seen to change on the character. What it stands for is not known.", "refines": true, "tested": false},
+  {"name": "SET_PED_CAN_RAGDOLL", "hash": "0xa95ab1d54ed7c88f", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "toggle"}], "comment": "Live 2026-12-23 on the player: 0, then an 8 m fall: the character lands stiffly (an animation), IS_PED_RAGDOLL false 8 times in 4 s; 1, the same fall: limp, IS_PED_RAGDOLL true at about 1.5 to 2 s. 0 held through a death and respawn (the guid stayed the same). Never switch it off while the ped lies limp (limp_guard.rs: it frees the ragdoll the game's workers may free too).", "refines": true, "tested": true},
+  {"name": "SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE", "hash": "0xe4b883b7859aca96", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "state"}], "comment": "Live 2026-12-23 on the player, on a motorbike: 1 stayed on hitting a wall at about 50 km/h, 0 fell off the same way and stayed on at 15 to 20 km/h, 2 fell off at 15 to 20 km/h. FiveM.s states: 0 default, 1 never, 2 easily, 3 hardly (3 not tried).", "refines": true, "tested": true},
+  {"name": "_RESET_PED_STAMINA", "hash": "0x38fc39f2c9aec500", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}], "comment": "Live 2026-12-23 on the player: stamina 40.4 of 68 read 68 (_GET_PED_STAMINA) right after, the bar full at once. FiveM's ResetPlayerStamina.", "refines": true, "tested": true},
+  {"name": "_RESTORE_PED_STAMINA", "hash": "0x76405de098a97f2f", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "float", "name": "share"}], "comment": "Live 2026-12-23 on the player: gives a share of the most stamina back, cut at the most. 0.1 from 22.8 of 68 read 33.5 (the game's own regain is about 1.7 a second); 10 from 25.8 read 68. FiveM's RestorePlayerStamina.", "refines": true, "tested": true},
+  {"name": "_SET_HEALTH_RECHARGE_MULTIPLIER", "hash": "0x57c5eaaf21e4e6f8", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "float", "name": "rate"}], "comment": "Live 2026-12-23 on the player: the game heals by itself below 100 health only (80 to 89 in 21 s at the default). 0 held 80 for 16 s; 2 went from 84 to 98 in 4 s and stopped at 100; 1 again afterwards. Above 100 nothing heals by itself (140 of 200 held 45 s). FiveM's SetPlayerHealthRechargeMultiplier.", "refines": true, "tested": true},
+  {"name": "_SET_PED_DRUNKNESS", "hash": "0xa4fb052cbf9330aa", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "on"}, {"type": "float", "name": "strength"}], "comment": "Live 2026-12-23 on the player: (1, 1.0) sways the character when walking and the camera, blurs the picture and lowers the focus bar; (1, 0.3) sways a little, the focus stays; (0, 0.0) and (0, 1.0) are sober. _IS_PED_DRUNK and _GET_PED_DRUNKNESS read back what was set. Past 1.0 not tried. FiveM's SetPedIsDrunk.", "refines": true, "tested": true},
+  {"name": "IS_PED_RELOADING", "hash": "0x739ba6aedb4eff39", "return_type": "bool", "params": [{"type": "Ped", "name": "ped"}], "comment": "Live 2026-12-26 on the player in the driver's seat with a pistol, polled every 0.4 s: true for about 1.6 s on a reload.", "refines": true, "tested": true},
+  {"name": "IS_PED_DOING_DRIVEBY", "hash": "0xe4070d404d3f7933", "return_type": "bool", "params": [{"type": "Ped", "name": "ped"}], "comment": "Live 2026-12-26 on the player in the driver's seat with a pistol, polled every 0.4 s: true from the first shot out of the window until the gun is lowered.", "refines": true, "tested": true},
+  {"name": "IS_PED_GETTING_INTO_A_VEHICLE", "hash": "0xa8ddb87144f9d4d4", "comment": "Live 2026-12-26 on the player, read every 0.4 s: true from the walk to the door until seated, false on foot and once seated.", "refines": true, "tested": true},
+  {"name": "GET_SEAT_PED_IS_TRYING_TO_ENTER", "hash": "0x29be432d90b37a53", "comment": "Live 2026-12-26 on the player: -1 for the driver's seat while getting in (walk to the door included); -3 when not getting in, so read it only while IS_PED_GETTING_INTO_A_VEHICLE is true.", "refines": true, "tested": true},
+  {"name": "GET_VEHICLE_PED_IS_ENTERING", "hash": "0x27c85a0306d96e51", "comment": "Live 2026-12-26 on the player, second argument 0: the car being entered. On one walk-up it read 0 for the first 1.7 s while IS_PED_GETTING_INTO_A_VEHICLE and the seat already said getting in, then the car.", "refines": true, "tested": true},
+  {"name": "IS_PED_SITTING_IN_ANY_VEHICLE", "hash": "0x124601077d955a79", "comment": "Live 2026-12-26 on the player: true once seated; false from the very start of getting out, while IS_PED_IN_ANY_VEHICLE stays true about 1.9 s more until the player is out.", "refines": true, "tested": true},
+  {"name": "IS_PED_IN_ANY_VEHICLE", "hash": "0xe2da35f466854298", "comment": "Live 2026-12-26 on the player, with b:0 and with b:1 after the ped: true while seated and still while getting out, until the player is out (about 1.9 s after IS_PED_SITTING_IN_ANY_VEHICLE turned false). Its other arguments are not checked.", "refines": true, "tested": true},
+  {"name": "DETACH_CARRIABLE_ENTITY", "hash": "0x7e308d8712ff28d0", "return_type": "void", "params": [{"type": "Entity", "name": "carried"}, {"type": "int", "name": "p1"}, {"type": "bool", "name": "p2"}], "comment": "Live 2026-12-25 with a dead person carried on the player's shoulder (GET_CARRIABLE_ENTITY_STATE 5): with the body first it falls off at once, state 3, and _GET_FIRST_ENTITY_PED_IS_CARRYING is empty; the carrier plays no animation. With the carrier first, (carrier, 0, b) and (carrier, body, true), nothing happens, state 5 stays. The cell and the bool made no difference seen: (body, 0, false), (body, 0, true) and (body, 7, false) each left the body about 2 m away. Layout of three cells after VISE (MIT, letilav0).", "refines": true, "tested": true},
+  {"name": "PLAY_FACIAL_ANIM", "hash": "0x5363ff121e19a357", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "clip"}, {"type": "int", "name": "dict"}], "comment": "Live 2026-12-25: clip then dictionary, each the joaat of its name. Plays a face clip over the moods the game plays on the face; it ends by itself and the face goes back to them. Seen with gm_talking_01_m to _03_m of face@face_human@gen_male@moods@layering (3.75, 3.00 and 1.33 s by the clip records) on the own ped (a story character, female, and another model) and on a copy of another player (a plain person model). IS_ENTITY_PLAYING_ANIM does not see it.", "refines": true, "tested": true},
+  {"name": "_GET_PED_BRAWLING_STYLE", "hash": "0xbba013ae1394a641", "return_type": "int", "params": [{"type": "Ped", "name": "ped"}], "comment": "Live 189: own character 0x1f1bec15; created humans differed by model.", "refines": true, "tested": true},
+  {"name": "_SET_PED_BRAWLING_STYLE", "hash": "0xd7732a927457c33b", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "style"}], "comment": "Live 189: restoring the original style restored melee action twice (0/12 to 8/12 each time).", "refines": true, "tested": true},
+  {"name": "_GET_FIRST_ENTITY_PED_IS_CARRYING", "hash": "0xb0d3d66927f932d5", "return_type": "Entity", "params": [{"type": "Ped", "name": "ped"}], "comment": "Live 2026-12-25 on the player: the dead person carried on the shoulder; none (0) once it was let go. Static: title+0x4BCAD20, the first enumerated carry, not necessarily a hand.", "refines": true, "tested": true},
+  {"name": "_GET_PED_LAST_DROPPED_HAT", "hash": "0x625203bde08eb185", "return_type": "Entity", "params": [{"type": "Ped", "name": "ped"}], "comment": "Static only, title+0x4BCD0D0. Historical reference only; class and current wear unknown.", "refines": true, "tested": false},
+  {
+   "name": "CREATE_PED",
+   "hash": "0x84fac91ed5fe7b56",
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "uint64_t",
+     "name": "model"
+    },
+    {
+     "type": "Vector3",
+     "name": "pos"
+    },
+    {
+     "type": "float",
+     "name": "heading"
+    },
+    {
+     "type": "bool",
+     "name": "is_network"
+    },
+    {
+     "type": "bool",
+     "name": "p5"
+    },
+    {
+     "type": "bool",
+     "name": "p6"
+    },
+    {
+     "type": "Any",
+     "name": "p7"
+    },
+    {
+     "type": "Vector3",
+     "name": "p8"
+    },
+    {
+     "type": "bool",
+     "name": "p9"
+    },
+    {
+     "type": "Vector3",
+     "name": "p10"
+    },
+    {
+     "type": "int",
+     "name": "p11"
+    }
+   ],
+   "comment": "title+0x4BC8CF0. Asynchronous: queues the request (title+0xC4FF40) and gives back a promise box (a GC object of the calling script: +8 its owner script id, +10h the state, 3 pending/made, 5 failed), not the ped; the ped comes a frame or so later, found with GET_CLOSEST_PED by place and model. Refused (state 5) unless the calling script's class may own entities (GetCurrentScriptId title+0x4F61E80 -> the thread's vtable+58h returns true: the story's class, vtable title+0x6308290, not the plain one title+0x655EFE0). Slots: model (u64), pos (2 slots), heading (radians), bool 0, bool 0, bool 1, then 7 zero u64. The ped lands at a ground it finds, sometimes below: put it in place after."
+  },
+  {
+   "name": "_CREATE_PED_2",
+   "hash": "0xc3a8018f37c83a00",
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "uint64_t",
+     "name": "model"
+    },
+    {
+     "type": "Vector3",
+     "name": "pos"
+    },
+    {
+     "type": "float",
+     "name": "heading"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    },
+    {
+     "type": "bool",
+     "name": "p4"
+    },
+    {
+     "type": "Any",
+     "name": "p5"
+    },
+    {
+     "type": "Vector3",
+     "name": "p6"
+    },
+    {
+     "type": "bool",
+     "name": "p7"
+    },
+    {
+     "type": "Vector3",
+     "name": "p8"
+    },
+    {
+     "type": "int",
+     "name": "p9"
+    }
+   ],
+   "comment": "title+0x4BC8DC0, beside CREATE_PED; same shape with one bool fewer."
+  },
+  {
+   "name": "GET_CLOSEST_PED",
+   "hash": "0x58807e9b3cc54789",
+   "return_type": "bool",
+   "refines": true,
+   "params": [
+    {
+     "type": "Vector3",
+     "name": "pos"
+    },
+    {
+     "type": "float",
+     "name": "radius"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    },
+    {
+     "type": "bool",
+     "name": "p4"
+    },
+    {
+     "type": "Guid*",
+     "name": "out_ped"
+    },
+    {
+     "type": "int",
+     "name": "p6"
+    },
+    {
+     "type": "int",
+     "name": "p7"
+    },
+    {
+     "type": "int",
+     "name": "p8"
+    },
+    {
+     "type": "int",
+     "name": "p9"
+    }
+   ],
+   "comment": "title+0x4BCA8C0. Whether a ped is within radius of pos; its guid (two slots) written to out_ped. FasterMP calls it (pos, r, true, true, &out, 0, 0, 0, 0); the player counts."
+  },
+  {
+   "name": "GET_VEHICLE_PED_IS_USING",
+   "hash": "0xe5d157829f6b52fe",
+   "return_type": "Vehicle",
+   "refines": true,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "int",
+     "name": "p1"
+    }
+   ],
+   "comment": "Called (ped, 0): the vehicle's guid while the ped is in one (the database's GET_VEHICLE_PED_IS_IN has no hash in this build)."
+  },
+  {
+   "name": "GET_PED_IN_VEHICLE_SEAT",
+   "hash": "0x8f49ac9944bf22dd",
+   "return_type": "Ped",
+   "refines": true,
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "int",
+     "name": "seat"
+    }
+   ],
+   "comment": "Seat -1 is the driver's."
+  },
+  {
+   "name": "GET_PED_BONE_COORDS",
+   "hash": "0xbf1794b1e83f8039",
+   "return_type": "Vector3",
+   "refines": true,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "int",
+     "name": "boneTag"
+    },
+    {
+     "type": "Vector3",
+     "name": "offset"
+    }
+   ],
+   "comment": "title+0x4BCBF70. A bone TAG, looked up safely: an unknown tag gives the entity's own position (no fault). FiveM's head tag 31086 is unknown here; 21030 (RDR2's head) resolves to a bone but moved under 2 cm between crouched and standing, so it is not a crouch signal."
+  },
+  {
+   "name": "GET_PED_BONE_INDEX",
+   "hash": "0x41a551cec0bd72f7",
+   "return_type": "int",
+   "refines": true,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "int",
+     "name": "boneTag"
+    }
+   ],
+   "comment": "title+0x4BCBFF0. -1 for an unknown tag (31086 is unknown)."
+  },
+  {
+   "name": "APPLY_DAMAGE_TO_PED",
+   "hash": "0x29c0e72b968ea831",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "int",
+     "name": "amount"
+    },
+    {
+     "type": "int",
+     "name": "p2"
+    },
+    {
+     "type": "Entity",
+     "name": "source"
+    },
+    {
+     "type": "bool",
+     "name": "p4"
+    },
+    {
+     "type": "int",
+     "name": "p5"
+    }
+   ],
+   "comment": "title+0x4BD88B0. Takes amount off health exactly (20 took 20 off the player's 170); the source entity is credited (HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY sees it)."
+  },
+  {
+   "name": "GET_PED_NEARBY_PEDS",
+   "hash": "0x8173b594dc070a03",
+   "refines": true,
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "uint64_t*",
+     "name": "out_array"
+    },
+    {
+     "type": "int",
+     "name": "ignore_type"
+    }
+   ],
+   "comment": "title+0x4BCB640, worker title+0x4BEAD50. Live: FasterMP's npcs.rs uses it. Writes a script array's address to out_array: +8 the count (u32), +10h each entry's size (16), entries from +28h, each a ped's 16-byte guid. ignore_type is a ped type to leave out; -1 leaves none out."
+  },
+  {
+   "name": "IS_PED_SHOOTING",
+   "hash": "0x32f80e5ecb9e97d7",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Ped",
+     "name": "p0"
+    }
+   ],
+   "refines": true,
+   "comment": "Live 2026-12-08: true only on the frame of the shot: latch it every tick. Live 2026-12-26: the latch also catches shots from the driver's seat (5 shots from a car, 5 seen)."
+  },
+  {
+   "name": "CLONE_PED",
+   "hash": "0xf6bf758c39719d5a",
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "BOOL",
+     "name": "p1"
+    },
+    {
+     "type": "BOOL",
+     "name": "p2"
+    },
+    {
+     "type": "BOOL",
+     "name": "p3"
+    },
+    {
+     "type": "Any*",
+     "name": "p4"
+    },
+    {
+     "type": "int",
+     "name": "p5"
+    }
+   ],
+   "comment": "title+0x4BC89C0, worker +0x4BEDF60. Live 2026-12-08: (player, false, true, true, 0, 0) makes a copy of the player with the same look, where they stand. Asynchronous like CREATE_PED (it returns a request object, not the ped): find it with GET_CLOSEST_PED."
+  },
+  {
+   "name": "_REMOVE_CLOTHING_ITEM_FROM_PED",
+   "hash": "0xd91aa37e72b91618",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "Hash",
+     "name": "item"
+    }
+   ],
+   "comment": "Checked live 2026-12-08: takes the item off and redraws the ped. title+0x3E8F1D0. Made-up name."
+  },
+  {
+   "name": "_IS_PED_WEARING_CLOTHING_ITEM",
+   "hash": "0xb9548c32bd16dc09",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "Hash",
+     "name": "item"
+    }
+   ],
+   "comment": "Checked live 2026-12-08 with the item hashes of the ped's inventory. title+0x3E8BF70. Made-up name."
+  },
+  {
+   "name": "_SET_PED_DENSITY_MULTIPLIER_THIS_FRAME",
+   "hash": "0x20e10293d13add21",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "float",
+     "name": "density"
+    }
+   ],
+   "comment": "title+0x4BD8960 -> 0x3B6D4F0. The main ambient ped density this frame (title+0x6DD5880, reset to 1 every frame); the wandering and scenario setters write its neighbours.",
+   "tested": false
+  },
+  {
+   "name": "GET_PED_SOURCE_OF_DEATH",
+   "hash": "0x147b8d736c3749b2",
+   "return_type": "Entity",
+   "refines": true,
+   "tested": false,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    }
+   ],
+   "comment": "title+0x4bcd860 (catalog slots v -> v, real handler). Community DB name; expected to return the killer entity guid (16 bytes) for ped. Used by world::ped_source_of_death; not yet live-tested."
+  },
+  {
+   "name": "GET_PED_CAUSE_OF_DEATH",
+   "hash": "0x4d2d23a6e9001bd5",
+   "return_type": "Any",
+   "refines": true,
+   "tested": false,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    }
+   ],
+   "comment": "title+0x4bcc0f0 (catalog slots v -> q, real handler). Community DB name; expected to return the weapon or damage hash that killed ped (64-bit slot). Used by world::ped_cause_of_death; not yet live-tested."
+  },
+  {
+   "name": "GET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH",
+   "hash": "0xe84e1c71bd022f0f",
+   "return_type": "int",
+   "refines": true,
+   "tested": false,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    }
+   ],
+   "comment": "title+0x4bcd640 (catalog slots v -> q, real handler). Community DB name; expected to return ped's default relationship group hash (low 32 bits of the return slot). Used by world::rel_group_default; not yet live-tested."
+  },
+  {"name": "_SHOOT_TRIGGER_AT_COORDS", "hash": "0xeaab194fb3a80d82", "return_type": "Vector3", "params": [{"type": "Ped", "name": "ped"}, {"type": "Vector3", "name": "target"}, {"type": "int", "name": "p2"}, {"type": "float", "name": "p3"}, {"type": "int", "name": "p4"}, {"type": "float", "name": "damage"}], "comment": "Live 2026-12-20, two players on a local server: fires one real shot of the weapon the ped holds at target, one shot per call (IS_PED_SHOOTING true). The server took each as a bullet hit with the held weapon's hash (\"#1 hit player #2 for 60 (Bullet)\"). The last float is the damage of that shot, not the weapon's own: 1.0 did 1 a hit, 60.0 did 60 (130 to 6 in two hits). Called (the player's own ped holding a pistol, target, 1, 1.0, 0, damage) once every 20 frames while SET_PLAYER_FORCED_AIM held the aim; p3 60.0 made no difference seen. The first slot of the return read 0 each time; the rest was not read. p2, p3 and p4 not checked otherwise; not tried on an NPC or with other weapons.", "refines": true, "tested": true},
+  {"name": "_SET_PED_MELEE_ACTION", "hash": "0xc8e38bf83b750bdf", "return_type": "bool", "params": [{"type": "Ped", "name": "p0"}, {"type": "int", "name": "p1"}], "comment": "Live 2026-12-20: no effect seen. Called on the player's own ped holding a bat, another player 1.2 m away, with p1 0, 1 and 2: returned false each time, no swing, no hit. What p1 takes (perhaps a name hash) is not checked.", "refines": true, "tested": false}
+ ],
+ "VEHICLE": [
+  {"name": "SET_VEHICLE_DIRT_LEVEL", "hash": "0x116ea2f58a73cb9f", "return_type": "void", "params": [{"type": "Vehicle", "name": "vehicle"}, {"type": "float", "name": "level"}], "comment": "Live 2026-12-26 on the player's car: takes the car's guid and a float from 0 (clean) to 1 (the dirtiest), not FiveM's 0 to 15. 1.0 made the car clearly dirty, 0.0 clean, 0.5 half dirty, and _GET_VEHICLE_DIRT_LEVEL read each back. 15.0 left the level at 0 (it was 0 before), so the game drops a level above 1 or sets it to 0. sixm car_dirt.rs uses it and cuts to 0 to 1 first (FiveM's SetVehicleDirtLevel divides by 15).", "refines": true, "tested": true},
+  {"name": "_GET_VEHICLE_DIRT_LEVEL", "hash": "0x08dec77710f86aaa", "return_type": "float", "params": [{"type": "Vehicle", "name": "vehicle"}], "comment": "Live 2026-12-26 on the player's car: the dirt, 0 to 1. A fresh car read 0.23, and it read back exactly each level SET_VEHICLE_DIRT_LEVEL set (1.0, 0.0, 0.5). title+0x4A863A0, unnamed in the database; it lies where GET_VEHICLE_DIRT_LEVEL sorts (just before _GET_VEHICLE_DOOR_ANGLE_RATIO). The name is ours. sixm car_dirt.rs reads it, and trusts it for the looks sync once it read back a level this game set.", "tested": true},
+  {"name": "_SET_WATER_HEIGHT_OFFSET", "hash": "0x0e6ab09603f21411", "return_type": "void", "params": [{"type": "float", "name": "metres"}], "comment": "Static only, title+0x4A8FAF0 -> 0x4AA1D90, which stores the float at title+0xA91D744. The water queries (0x55B30D0) and the drawing (0x4E5F6D0, 0x50871E0) add it to every water surface's height, sea, lakes and pools alike. 0 is the game's own water. The name is ours. sixm stock_world.rs uses it.", "tested": false},
+  {"name": "SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER", "hash": "0x12c6863a44a5c057", "return_type": "void", "params": [{"type": "Vehicle", "name": "vehicle"}, {"type": "bool", "name": "owned"}], "comment": "Static only, title+0x4A935A0 -> 0x213B6F0. Takes the car's 128-bit guid (two slots) and a bool in the third; sets or clears bit 1 of the vehicle's flags at +0xE0 (no-op when already so). sixm owned_cars.rs marks players' cars (server spawn_car) with it so the game's stolen-car tracker leaves them alone.", "refines": true, "tested": false},
+  {"name": "SET_VEHICLE_IS_STOLEN", "hash": "0x200da36593cd037e", "return_type": "void", "params": [{"type": "Vehicle", "name": "vehicle"}, {"type": "bool", "name": "stolen"}], "comment": "Static only, title+0x4A93AF0 -> 0x4A9CFF0. Same layout as SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER; sets or clears bit 3 of the vehicle's flags at +0xE0. sixm owned_cars.rs clears it on players' cars.", "refines": true, "tested": false},
+  {"name": "_SET_VEHICLE_STOCK_CARGO_DISABLED", "hash": "0x573f8825b35adf1c", "return_type": "void", "params": [{"type": "Vehicle", "name": "vehicle"}, {"type": "bool", "name": "disabled"}], "comment": "title+0x4A7F960 -> +0x4ABBA30. True resets the vehicle's cargo runtime component, removes its CARGO prop set and sets flag 0x800 at +0x14 in the vehicle flags component. False clears the flag. Live with Jaxe and FasterMP build 196: a loaded trunk lost its stock contents, and the cargo flag read back as set. The story carcrash and worldevents scripts pass true when preparing their own vehicles (LeonidaPedia script reference).", "tested": true},
+  {
+   "name": "CREATE_VEHICLE",
+   "hash": "0xe964952958def7b3",
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "Any",
+     "name": "s0"
+    },
+    {
+     "type": "Any",
+     "name": "s1"
+    },
+    {
+     "type": "Any",
+     "name": "s2"
+    },
+    {
+     "type": "Any",
+     "name": "s3"
+    },
+    {
+     "type": "Any",
+     "name": "s4"
+    },
+    {
+     "type": "Any",
+     "name": "s5"
+    },
+    {
+     "type": "Any",
+     "name": "s6"
+    },
+    {
+     "type": "Any",
+     "name": "s7"
+    },
+    {
+     "type": "Any",
+     "name": "s8"
+    },
+    {
+     "type": "Any",
+     "name": "s9"
+    },
+    {
+     "type": "Any",
+     "name": "s10"
+    },
+    {
+     "type": "Any",
+     "name": "s11"
+    },
+    {
+     "type": "Any",
+     "name": "s12"
+    },
+    {
+     "type": "Any",
+     "name": "s13"
+    }
+   ],
+   "comment": "title+0x4A80260. Takes a 60h-byte creation struct by value in slots 0-11 (+0 model, +8 int flag, +20h position x,y,z, +30h heading in radians, bools from +38h), then slot 12 (u64) and 13 (u32). Checks the model's type is 5 (vehicle). Asynchronous like CREATE_PED (found after with GET_CLOSEST_VEHICLE by place and model), and refused the same way for a script class that may not own entities. FasterMP builds the struct as: +0 model, +18h 0xffffffff00000000, +20h pos, +30h heading (radians), +38h 0xffffffff00010000."
+  },
+  {
+   "name": "GET_CLOSEST_VEHICLE",
+   "hash": "0xc9bae7e4ad0ba2fc",
+   "return_type": "Vehicle",
+   "refines": true,
+   "params": [
+    {
+     "type": "Vector3",
+     "name": "pos"
+    },
+    {
+     "type": "float",
+     "name": "radius"
+    },
+    {
+     "type": "uint64_t",
+     "name": "model"
+    },
+    {
+     "type": "int",
+     "name": "flags"
+    }
+   ],
+   "comment": "The guid of the nearest vehicle of model (0: any) within radius, zero if none; FasterMP passes flags 70."
+  },
+  {
+   "name": "_GET_VEHICLE_DOOR_ANGLE_RATIO",
+   "hash": "0x098a5d55219febd4",
+   "return_type": "float",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "int",
+     "name": "door"
+    }
+   ],
+   "comment": "title+0x4A86410, worker +0x4AAC040: reads the vehicle's door by index and returns its value clamped to 0..1. Sits where GET_VEHICLE_DOOR_ANGLE_RATIO would in the alphabetical block. Live 2026-12-08: 0 shut, 1 after SET_VEHICLE_DOOR_OPEN(veh, door, false, false)."
+  },
+  {
+   "name": "_GET_IS_VEHICLE_ENGINE_RUNNING",
+   "hash": "0xd33613cfe552cf8a",
+   "return_type": "BOOL",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    }
+   ],
+   "comment": "title+0x4A839C0. Live 2026-12-08: follows SET_VEHICLE_ENGINE_ON off and on."
+  },
+  {
+   "name": "SET_VEHICLE_ENGINE_ON",
+   "hash": "0x3465d18749b305eb",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "p0"
+    },
+    {
+     "type": "bool",
+     "name": "p1"
+    },
+    {
+     "type": "bool",
+     "name": "p2"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    }
+   ],
+   "refines": true,
+   "comment": "(vehicle, on, instantly, disableAutoStart). Live 2026-12-08: turning off needs disableAutoStart true, or a seated driver starts it again."
+  },
+  {
+   "name": "IS_THIS_MODEL_A_CAR",
+   "hash": "0x53852e42645e00e9",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "uint64_t",
+     "name": "model"
+    }
+   ],
+   "comment": "title+0x4A89840. True when the 64-bit model is a car. Alphabetical between IS_THIS_MODEL_A_BOAT and IS_THIS_MODEL_A_TRAIN. Checked live 2026-12-11 (seasparrow heli, dodo plane, bombora boat, default car).",
+   "tested": true
+  },
+  {
+   "name": "IS_THIS_MODEL_A_HELI",
+   "hash": "0x6241eb3f464a92e9",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "uint64_t",
+     "name": "model"
+    }
+   ],
+   "comment": "title+0x4A898A0. True when the 64-bit model is a helicopter. Alphabetical between IS_THIS_MODEL_A_BOAT and IS_THIS_MODEL_A_TRAIN. Checked live 2026-12-11 (seasparrow heli, dodo plane, bombora boat, default car).",
+   "tested": true
+  },
+  {
+   "name": "IS_THIS_MODEL_A_PLANE",
+   "hash": "0x535078529427c5e3",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "uint64_t",
+     "name": "model"
+    }
+   ],
+   "comment": "title+0x4A89960. True when the 64-bit model is a plane. Alphabetical between IS_THIS_MODEL_A_BOAT and IS_THIS_MODEL_A_TRAIN. Checked live 2026-12-11 (seasparrow heli, dodo plane, bombora boat, default car).",
+   "tested": true
+  },
+  {
+   "name": "IS_THIS_MODEL_A_JETSKI",
+   "hash": "0xb9874e62fb539c94",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "uint64_t",
+     "name": "model"
+    }
+   ],
+   "comment": "title+0x4A89900. True when the 64-bit model is a jetski (IS_THIS_MODEL_A_BOAT is true for jetskis too). Alphabetical between IS_THIS_MODEL_A_HELI and IS_THIS_MODEL_A_PLANE. Checked live 2026-12-11 (seashark true, dodo false).",
+   "tested": true
+  },
+  {
+   "name": "SET_HELI_BLADES_FULL_SPEED",
+   "hash": "0xef04cb3267a60b06",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    }
+   ],
+   "comment": "title+0x4A8FC00. Spins a helicopter's blades up to full speed at once. Between SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET and SET_MISSION_TRAIN_AS_NO_LONGER_NEEDED in handler order. Checked live 2026-12-12: a parked heli copy's still rotor turned.",
+   "tested": true
+  },
+  {
+   "name": "SET_HELI_BLADES_SPEED",
+   "hash": "0xa8495f4e84092cc4",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "float",
+     "name": "speed"
+    }
+   ],
+   "comment": "title+0x4A8FC60. Sets a helicopter's blade speed (0 to 1). Right after SET_HELI_BLADES_FULL_SPEED in handler order. Checked live 2026-12-12: 0.0 stopped a spinning rotor.",
+   "tested": true
+  },
+  {
+   "name": "_SET_VEHICLE_DENSITY_MULTIPLIER_CAP",
+   "hash": "0x5500241fdeffe663",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "float",
+     "name": "cap"
+    }
+   ],
+   "comment": "title+0x4A928F0 -> 0x3109200/0x3109210. Caps ambient traffic, moving (title+0xA4A7D1C) and parked (title+0xA4A7D24), until set again: unlike the *_THIS_FRAME multipliers the game never resets it. 0 = no new ambient cars; 1 = the game's own. Checked live 2026-12-12 (both floats took 0.5, then 1.0). Found by GotTwoApples' traffic notes.",
+   "tested": true
+  },
+  {
+   "name": "CLEAR_VEHICLE_EXCLUSIVE_DRIVERS",
+   "hash": "0xd7d7c7a6864e6652",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    }
+   ],
+   "comment": "title+0x4A7FCE0 -> 0x4ABB750 -> CVehicleSeatManager::ClearExclusiveDrivers (0x4119BC0). Clears both exclusive-driver slots at [seat_mgr + 0xF30] so normal driver entry works again. Identified from GotTwoApples passenger-models research.",
+   "tested": false
+  },
+  {
+   "name": "_APPLY_VEHICLE_PRESET_BY_HASH",
+   "hash": "0x6641a3e95c5a9bcf",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "uint32_t",
+     "name": "preset"
+    }
+   ],
+   "comment": "Live 192, driver in own stopped car: with a preset of the model it changes the kit and the preset reads back, and the number of fitted items stays the same. Bison 1800 0x2f56bea2: kit b15d46ff -> 70612be3 (sheriff truck, no rear bumper). coquette4 0xa5088879: kit c5d61e8b -> 40aaa8f5 (Capri police car, black). Tempesta 0x1f500350: kit c26db349 -> badbdc96 (body not drawn). A spec hash is not a preset: 0x70612be3 (joaat bison1800_police_spec) read back preset 0x7e01062a and gave another stock look. title+0x4A7E950 -> worker +0x4ABD8E0 (IDA, supported image). Reads a vehicle guid and a 32-bit preset hash, then sets the mod component's kit (+0x2E0) and preset (+0x2E4), removes the items the preset lacks and fits its items. FasterMP does not call it: no catalog check for a preset hash is known yet, so remote looks never drive it.",
+   "tested": true
+  },
+  {
+   "name": "_ADD_MOD_ITEM_TO_VEHICLE",
+   "hash": "0xf8d9720ab9633c40",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "uint32_t",
+     "name": "item"
+    }
+   ],
+   "comment": "title+0x4A7E390 -> worker +0x4ABE000. Reads a vehicle guid and a fitted item key and queues the item on the vehicle's mod component, in place of the item in its slot. Returns nothing: only a read of the fitted items shows whether it took. Live test (docs/vehicle-paint-sync.md): one paint item on a stopped, empty car with a matching kit read back changed. FasterMP checks each item's slot in the local catalog first and writes only to stopped, empty cars. Live build 192: car.fit fitted a 156-item police '19 Buffalo build on the driver's own stopped car with the driver in it, and the look changed at once.",
+   "tested": true
+  },
+  {
+   "name": "_REMOVE_MOD_ITEM_FROM_VEHICLE",
+   "hash": "0xbaf45734dd937c4e",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "uint32_t",
+     "name": "item"
+    }
+   ],
+   "comment": "title+0x4A8CF40 -> worker +0x4AA5360 (IDA, supported image). Reads a vehicle guid and a fitted item key and takes the item off the mod component. Returns nothing. car.fit calls it for its remove list, before adding; not yet checked in the game on its own.",
+   "tested": false
+  },
+  {
+   "name": "IS_VEHICLE_SIREN_ON",
+   "hash": "0x2bd8340a7e0612f6",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    }
+   ],
+   "comment": "title+0x4A8A7E0 -> worker +0x4AA6E70 (IDA, supported image). True while the vehicle's emergency lights are on. Tested in the game: it follows the lights, not the sound (it read 0 while only the sound ran).",
+   "tested": true
+  },
+  {
+   "name": "IS_VEHICLE_SIREN_AUDIO_ON",
+   "hash": "0xc32047aeeaf9e21b",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    }
+   ],
+   "comment": "Inferred by the Kerosene team (https://kerosene.gg/research/vehicles/sirens/). The VEHICLE catalog matches the slots. Whether this reports sound independently of the lights needs an in-game check.",
+   "tested": false
+  },
+  {
+   "name": "SET_VEHICLE_HAS_MUTED_SIRENS",
+   "hash": "0xa8f21f3c1960bf50",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "bool",
+     "name": "muted"
+    }
+   ],
+   "comment": "Inferred by the Kerosene team (https://kerosene.gg/research/vehicles/sirens/). The VEHICLE catalog matches the slots. The effect of unmuting a vehicle with its lights on needs an in-game check.",
+   "tested": false
+  },
+  {
+   "name": "SET_VEHICLE_SIREN",
+   "hash": "0xbf8db1700ae93dc1",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "bool",
+     "name": "toggle"
+    }
+   ],
+   "comment": "title+0x4A94660 -> worker +0x4A9C510 (IDA, supported image). Turns the vehicle's siren on or off. Tested in the game on the driver's own car: with true and no siren state set it changed nothing seen or heard, and with a state set it added nothing to it.",
+   "tested": true
+  },
+  {
+   "name": "_SET_EMERGENCY_VEHICLE_SIREN_STATE",
+   "hash": "0x23e82748bcee97b8",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "int",
+     "name": "state"
+    },
+    {
+     "type": "int",
+     "name": "p2"
+    },
+    {
+     "type": "int",
+     "name": "p3"
+    }
+   ],
+   "comment": "title+0x4A8F360 -> worker +0x4AA26A0 (IDA, supported image). Sets the emergency light pattern, state 0 (off) to 5. GotTwoApples calls the worker with (state, 0, 0); a lightbar fitted after the state was set can reset it. Tested in the game: states 1 to 5 each switch the emergency lights on, also with nobody in the car, and make no sound; the siren sound comes only from the game's own siren button. State 0 turns the lights off and leaves a sound the button started.",
+   "tested": true
+  },
+  {
+   "name": "SET_VEHICLE_CHEAT_POWER_INCREASE",
+   "hash": "0xad41e5e73182066b",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "float",
+     "name": "value"
+    }
+   ],
+   "comment": "title+0x4A92630. Stores value on the car's control part; the game drives with 1 + value, so 0.0 is normal (a fresh car stores 0), 1.0 is double, 2.0 is triple and -0.5 is half. Tested in the game on one car, 0 to 100 km/h: no call 5.04 s, 0.0 5.03 s, 1.0 2.97 s. Called every frame, 2.0 pulled harder with the top speed unchanged.",
+   "tested": true
+  },
+  {
+   "name": "MODIFY_VEHICLE_TOP_SPEED",
+   "hash": "0x8b353295ca526c73",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "float",
+     "name": "percent"
+    }
+   ],
+   "comment": "title+0x4A8BE20. Top speed of that one car as a relative percent, the game using 1 + 0.01 * percent: -50 took one car from 140 to 89 km/h, and 0 put it back. It holds after one call (a whole 25 s run), and it is a set, not an add: the same number again changes nothing.",
+   "tested": true
+  },
+  {"name": "_VEHICLE_IS_KEY_LOCKED", "hash": "0x4ed3fb8c7eaa94af", "return_type": "bool", "params": [{"type": "Vehicle", "name": "vehicle"}], "comment": "title+0x4a96d60. Whether the car's key lock is on: bit 12 or bit 13 of one flag word (see _SET_VEHICLE_NEEDS_KEYS and _SET_VEHICLE_NEVER_UNLOCKS). The name is a community guess for this hash. Not yet called through FasterMP's car.key_locked in the game.", "tested": false},
+  {"name": "_SET_VEHICLE_NEEDS_KEYS", "hash": "0xe0ef4ffb6a7c23c7", "return_type": "void", "params": [{"type": "Vehicle", "name": "vehicle"}, {"type": "bool", "name": "toggle"}], "comment": "title+0x4a93ea0. Sets bit 13 of the car's key lock flag word. A modern car with it set shows the game's key offer and will not start; the game clears it on a car that has run. The name is a community guess for this hash. Not yet called through FasterMP's car.unlock_keys and car.lock_keys in the game.", "tested": false},
+  {"name": "_SET_VEHICLE_NEVER_UNLOCKS", "hash": "0xef7185cf3b34c7c6", "return_type": "void", "params": [{"type": "Vehicle", "name": "vehicle"}, {"type": "bool", "name": "toggle"}], "comment": "title+0x4a93f00. Sets bit 12 of the car's key lock flag word. With it set the lock holds on a car that has run. The name is a community guess for this hash. Not yet called through FasterMP's car.unlock_keys and car.lock_keys in the game.", "tested": false},
+  {"name": "_SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON", "hash": "0x313396396bbc68b5", "return_type": "void", "params": [{"type": "Vehicle", "name": "vehicle"}, {"type": "bool", "name": "toggle"}], "comment": "title+0x4a91a20. Unnamed in the database; the name is ours. Sets the car's own AI flag \"act as if the siren is on\" (the same word as SET_VEHICLE_WILL_FORCE_OTHER_VEHICLES_TO_STOP), which makes the game's traffic pull over or stop for it: no horn, light or siren is needed. Live 195 on a plain car with traffic on: true, every car ahead pulled over or stopped; false put it back. A remade car starts without it. FasterMP: car.emergency.", "tested": true}
+ ],
+ "OBJECT": [
+  {
+   "name": "CREATE_OBJECT",
+   "hash": "0xb5d931480f975ee7",
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "uint64_t",
+     "name": "model"
+    },
+    {
+     "type": "Vector3",
+     "name": "pos"
+    },
+    {
+     "type": "bool",
+     "name": "p2"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    },
+    {
+     "type": "bool",
+     "name": "p4"
+    },
+    {
+     "type": "bool",
+     "name": "p5"
+    },
+    {
+     "type": "int",
+     "name": "p6"
+    },
+    {
+     "type": "Any",
+     "name": "p7"
+    },
+    {
+     "type": "int",
+     "name": "p8"
+    }
+   ],
+   "comment": "title+0x4C129C0 (guess by order in the OBJECT file: before CREATE_OBJECT_NO_OFFSET, after nothing named)."
+  },
+  {
+   "name": "CREATE_OBJECT_NO_OFFSET",
+   "hash": "0x62d7f2a8ec299d67",
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "uint64_t",
+     "name": "model"
+    },
+    {
+     "type": "Vector3",
+     "name": "pos"
+    },
+    {
+     "type": "bool",
+     "name": "p2"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    },
+    {
+     "type": "bool",
+     "name": "p4"
+    },
+    {
+     "type": "int",
+     "name": "p5"
+    },
+    {
+     "type": "Any",
+     "name": "p6"
+    },
+    {
+     "type": "int",
+     "name": "p7"
+    }
+   ],
+   "comment": "title+0x4C12A70 (guess by order)."
+  }
+ ],
+ "ENTITY": [
+  {"name": "IS_ENTITY_PLAYING_ANIM", "hash": "0x593b6eb7211b62a3", "return_type": "bool", "params": [{"type": "Entity", "name": "entity"}, {"type": "int", "name": "dict"}, {"type": "int", "name": "clip"}, {"type": "int", "name": "p3"}], "comment": "Live 2026-12-14: dict and clip as joaat of their names, p3 1; true while a clip started with PLAY_ENTITY_SCRIPTED_ANIM plays, false once it ended or was stopped.", "refines": true, "tested": true},
+  {"name": "GET_ENTITY_MODEL", "hash": "0x6def2c9a2589560c", "return_type": "Any", "params": [{"type": "Entity", "name": "entity"}], "comment": "Static only, title+0x3C0A460. Whole model word. Zero is unresolved.", "refines": true, "tested": false},
+  {"name": "GET_ENTITY_ATTACHED_TO", "hash": "0x75a99b7ea928ec77", "return_type": "Entity", "params": [{"type": "Entity", "name": "entity"}], "comment": "Static only, title+0x3C09A90. Direct parent, not ownership.", "refines": true, "tested": false},
+  {
+   "name": "GET_ENTITY_HEADING",
+   "hash": "0x91d0aaf83dcf226a",
+   "return_type": "float",
+   "refines": true,
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    }
+   ],
+   "comment": "Radians in this build (0 north, counter-clockwise), not degrees."
+  },
+  {
+   "name": "SET_ENTITY_HEADING",
+   "hash": "0xba3b9ae430d463f9",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "float",
+     "name": "radians"
+    }
+   ],
+   "comment": "Radians in this build; a value past 2*pi is not taken."
+  },
+  {
+   "name": "GET_ENTITY_VELOCITY",
+   "hash": "0x27306b56b7fa2d4e",
+   "return_type": "Vector3",
+   "refines": true,
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "int",
+     "name": "p1"
+    }
+   ],
+   "comment": "Called (entity, 0): metres a second, world axes. VISE (MIT, letilav0): p1 is a component or bone index and only -1 reads the entity as a whole (the native compares it with -1 at title+0xA9D620); 0 reads component 0. Live 2026-12-25, 0 against -1 in the same frame: on foot -1 matched GET_ENTITY_SPEED and the position change every time (standing 0, running 6.4 to 7.0, falling 2.5 to 18.1 m/s), while 0 was off (0.06 to 0.1 standing still, up to 0.5 off running, with a bobbing up and down part); in a car and on a motorbike, for the vehicle and its rider, 0 and -1 read the same. SixM passes -1 (world::VELOCITY_WHOLE)."
+  },
+  {
+   "name": "GET_ENTITY_ROTATION",
+   "hash": "0x3cd34b701f635079",
+   "return_type": "Vector3",
+   "refines": true,
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "int",
+     "name": "rotationOrder"
+    }
+   ],
+   "comment": "title+0x3C0A7B0. RADIANS in this build (x pitch, y roll, z yaw; order 2): a heading of 1.0 set read back 1.0."
+  },
+  {
+   "name": "SET_ENTITY_ROTATION",
+   "hash": "0x0121bbe16337ceb2",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "Vector3",
+     "name": "rotation"
+    },
+    {
+     "type": "int",
+     "name": "rotationOrder"
+    },
+    {
+     "type": "bool",
+     "name": "p5"
+    }
+   ],
+   "comment": "title+0x3C14D00. Radians, like GET_ENTITY_ROTATION; the vector takes two slots. FasterMP's world::set_rotation takes degrees and converts."
+  },
+  {
+   "name": "HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY",
+   "hash": "0xeebc537984918413",
+   "return_type": "bool",
+   "refines": true,
+   "params": [
+    {
+     "type": "Entity",
+     "name": "victim"
+    },
+    {
+     "type": "Entity",
+     "name": "by"
+    },
+    {
+     "type": "bool",
+     "name": "p2"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    }
+   ],
+   "comment": "title+0x3C0D1A0. Two guids then two bools; cleared by CLEAR_ENTITY_LAST_DAMAGE_ENTITY."
+  },
+  {
+   "name": "SET_ENTITY_MAX_HEALTH",
+   "hash": "0x7a68274ae9918309",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "int",
+     "name": "health"
+    }
+   ],
+   "comment": "A ped's health is capped regardless: max 10000 then SET_ENTITY_HEALTH 10000 read back 200 on a puppet."
+  },
+  {
+   "name": "GET_VEHICLE_BODY_HEALTH",
+   "hash": "0x81cc3e91bdeec47a",
+   "return_type": "float",
+   "refines": true,
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    }
+   ],
+   "comment": "0 to 1 here. Reads back 0.2 + 0.8 of what was set."
+  },
+  {
+   "name": "SET_VEHICLE_BODY_HEALTH",
+   "hash": "0x0d73985faa33551b",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "float",
+     "name": "health"
+    }
+   ],
+   "comment": "Takes 0 to 1; GET reads 0.2 + 0.8 * health."
+  },
+  {
+   "name": "SET_VEHICLE_DOOR_BROKEN",
+   "hash": "0x5e39287f699930df",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "int",
+     "name": "door"
+    },
+    {
+     "type": "bool",
+     "name": "p2"
+    }
+   ],
+   "comment": "Does nothing while SET_VEHICLE_CAN_BREAK is false."
+  },
+  {
+   "name": "EXPLODE_VEHICLE",
+   "hash": "0x13a896288a231261",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Vehicle",
+     "name": "vehicle"
+    },
+    {
+     "type": "int",
+     "name": "addExplosion"
+    },
+    {
+     "type": "bool",
+     "name": "keepDamageEntity"
+    },
+    {
+     "type": "Entity",
+     "name": "by"
+    }
+   ],
+   "comment": "Works; the blast hurts people near. Entity health then 0 and IS_ENTITY_DEAD true."
+  },
+  {
+   "name": "_SET_ENTITY_ANGULAR_VELOCITY",
+   "hash": "0x6c024422f1cac1ea",
+   "tested": true,
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "Vector3",
+     "name": "angularVelocity"
+    }
+   ],
+   "comment": "title+0x3C12E90, component vtable +0x150 (linear velocity is +0x148). World axes, rad/s; z is yaw, + turns the heading up (counter-clockwise). Live 2026-12-11 on a parked car: +1 -> +0.02 rad, -3 -> -0.13 rad before tyre friction stopped it, so set it every tick."
+  },
+  {
+   "name": "_GET_ENTITY_ANGULAR_VELOCITY",
+   "hash": "0x9749c5ea51f1fb46",
+   "tested": true,
+   "return_type": "Vector3",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    }
+   ],
+   "comment": "title+0x3C0A740. World axes, rad/s. Live 2026-12-11: reads small live values on parked cars."
+  },
+  {
+   "name": "SET_ENTITY_COORDS_NO_OFFSET",
+   "hash": "0x53e25c7adc65ccae",
+   "return_type": "void",
+   "refines": true,
+   "tested": false,
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "Vector3",
+     "name": "coords"
+    },
+    {
+     "type": "bool",
+     "name": "keepTasks"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    },
+    {
+     "type": "int",
+     "name": "p4"
+    },
+    {
+     "type": "float",
+     "name": "p5"
+    }
+   ],
+   "comment": "title+0x3C136D0. Moves entity without ground-height offset; argument 3 (keepTasks, p2) keeps active tasks when true."
+  },
+  {
+   "name": "_SET_ENTITY_COORDS_AND_HEADING_NO_OFFSET",
+   "hash": "0xa3df0fc3f6e71ca9",
+   "return_type": "void",
+   "refines": true,
+   "tested": false,
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "Vector3",
+     "name": "coords"
+    },
+    {
+     "type": "float",
+     "name": "heading"
+    },
+    {
+     "type": "bool",
+     "name": "keepTasks"
+    },
+    {
+     "type": "int",
+     "name": "p4"
+    },
+    {
+     "type": "float",
+     "name": "p5"
+    }
+   ],
+   "comment": "title+0x3C135B0. Moves entity and sets heading without ground-height offset. Heading (p2) is in radians (like SET_ENTITY_HEADING; world::set_coords_heading_no_offset converts from degrees); keepTasks (p3) keeps active tasks when true."
+  }
+ ],
+ "TASK": [
+  {"name": "TASK_ENTER_VEHICLE", "hash": "0xb92f63573df1af55", "comment": "Live 2026-12-26 on another player's copy (ped, car, -1, seat, 1.0, 1), seat 0: it walked to that seat's door of a shared car, played the game's own way in and sat.", "refines": true, "tested": true},
+  {"name": "TASK_LEAVE_VEHICLE", "hash": "0x5b6f41fd2c24319e", "comment": "Live 2026-12-26 on another player's copy (ped, car, 0, none, 0, 0): it got out of the standing car with the game's own animation.", "refines": true, "tested": true},
+  {"name": "TASK_VEHICLE_TEMP_ACTION", "hash": "0x4cc61ed63bd62311", "return_type": "void", "params": [{"type": "Ped", "name": "driver"}, {"type": "Vehicle", "name": "vehicle"}, {"type": "int", "name": "action"}, {"type": "int", "name": "time"}], "comment": "Static only, title+0x44CA420: the arguments in this order, time -1 or above 0 (ms by the public documentation). It has no target, so it should need no path nodes. What each action does in this build is not known (public lists: 1 brake, 6 brake hard).", "refines": true, "tested": false},
+  {"name": "TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT", "hash": "0x69a0f5d6f7600d04", "return_type": "void", "params": [{"type": "Ped", "name": "driver"}, {"type": "Vehicle", "name": "vehicle"}, {"type": "Vector3", "name": "target"}, {"type": "float", "name": "speed"}, {"type": "float", "name": "stop_radius"}, {"type": "int", "name": "driving_style"}, {"type": "bool", "name": "p6"}], "comment": "Static only, title+0x44C9390: does nothing without a vehicle, with a radius below 0 or a zero target. It makes the same driving mission as _TASK_VEHICLE_DRIVE_TO_POINT_2, so the name alone does not show that it needs no path nodes.", "refines": true, "tested": false},
+  {"name": "PLAY_ENTITY_SCRIPTED_ANIM", "hash": "0xb818030e885e113a", "return_type": "void", "params": [{"type": "Entity", "name": "entity"}, {"type": "Any", "name": "block"}], "comment": "Live 2026-12-14 on the own ped (and on copies since 2026-12-12): block is 0x200 bytes, dictionary joaat u32 at +8, clip joaat u32 at +12, playback speed f32 at +0x14 (0: the first frame is held, as everything before 2026-12-17 did; 2.0 is twice as fast), 1.0f at +0x18 and +0x1C, duration in ms u32 at +0x28 (0xFFFFFFFF: none), flags u32 at +0x38 (1: starts again at its end, else it ends there; 2: holds its last frame; 0x400 keeps it from playing; 0x4000: no difference seen). Always the whole body: no bit of +0x38 and no field 0x10..0x7C tried lets the ped walk meanwhile. Keep the block alive while it plays.", "refines": true, "tested": true},
+  {"name": "STOP_ANIM_TASK", "hash": "0x2bf15ff56800c95e", "return_type": "void", "params": [{"type": "Entity", "name": "entity"}, {"type": "int", "name": "dict"}, {"type": "int", "name": "clip"}, {"type": "float", "name": "blend"}], "comment": "Live 2026-12-14: dict and clip as joaat of their names; ends a clip started with PLAY_ENTITY_SCRIPTED_ANIM on the own ped (blend 1.0 and 4.0 seen).", "refines": true, "tested": true},
+  {"name": "_GET_ITEM_INTERACTION_ENTITY_FROM_PED", "hash": "0x58eb2497fa5feff1", "return_type": "Entity", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "selector"}], "comment": "Static only, title+0x44BEEB0. Use selector zero only.", "refines": true, "tested": false},
+  {
+   "name": "TASK_GO_STRAIGHT_TO_COORD",
+   "hash": "0xb0e190742894a84b",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "struct",
+     "name": "task"
+    }
+   ],
+   "comment": "title+0x44C5BE0. After the ped, one struct over the slots: +0 the target (Vector3), +10h speed (1 walk, 2 run, 3 sprint), +14h time-out ms (-1 none), +1Ch the distance to slide into place, +20h the heading to end on (radians; 40000 any)."
+  },
+  {
+   "name": "TASK_FOLLOW_NAV_MESH_TO_COORD",
+   "hash": "0xb1bb46ecea2c5862",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "Any*",
+     "name": "settings"
+    }
+   ],
+   "comment": "title+0x44C56C0, read by title+0x56DCF50. Walks around obstacles on the navigation mesh. After the ped, a POINTER to settings that start 8 bytes past a 16-byte boundary (+8h and +48h are loaded as aligned vectors; a 16-aligned start faulted at title+0x56DD013): +8h the target (Vector3), +18h speed (1 walk, 2 run, 3 sprint), +1Ch flags, +20h time-out ms (-1 none; 0 refused), +24h how near counts as there, +2Ch the heading to end on (radians; 40000 any), +34h an entity guid, +48h a point, +5Ch a second guid, +70h a pointer (null ok). See mods/sixm/src/world.rs go_to_around."
+  },
+  {
+   "name": "TASK_JUMP",
+   "hash": "0xfb1f984ef51bf79e",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    }
+   ],
+   "comment": "title+0x44C6EF0. The ped alone (no unused bools as in other games). IS_PED_JUMPING is true right after. A go-to task given while airborne cuts the jump short: FasterMP's puppets hold normal steering in takeoff::AirTracker until landing (or the 1.8 s air timeout)."
+  },
+  {
+   "name": "TASK_CLIMB",
+   "hash": "0xbcaeed0e7626033d",
+   "return_type": "void",
+   "refines": true,
+   "tested": false,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "bool",
+     "name": "p1"
+    }
+   ],
+   "comment": "title+0x44C4720. TASK_CLIMB(ped, true) starts a climb or vault (CTaskJump climb flag); the community catalogue lists p1 as Any."
+  },
+  {
+   "name": "TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD",
+   "hash": "0xc7a4753feecea54c",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "Vector3",
+     "name": "to"
+    },
+    {
+     "type": "Vector3",
+     "name": "aim"
+    },
+    {
+     "type": "float",
+     "name": "speed"
+    },
+    {
+     "type": "float",
+     "name": "near"
+    },
+    {
+     "type": "int",
+     "name": "raise"
+    },
+    {
+     "type": "int",
+     "name": "flags"
+    },
+    {
+     "type": "int",
+     "name": "firingPattern"
+    },
+    {
+     "type": "Entity",
+     "name": "toEntity"
+    }
+   ],
+   "comment": "title+0x44C5F80. Tested live: raise 1 with flags 16 gives a raised two-handed pistol aim without firing (other values tried hold the gun low). The task ends on arriving and the weapon drops: to aim standing still, give a destination 5 m above the ped with near 0 (arrival is measured flat). toEntity 0."
+  },
+  {
+   "name": "GET_IS_TASK_ACTIVE",
+   "hash": "0x3855beaa4f89fcce",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "p0"
+    },
+    {
+     "type": "int",
+     "name": "p1"
+    }
+   ],
+   "refines": true,
+   "comment": "Live 2026-12-08: works: a standing player has tasks 14, 16, 19, 267."
+  },
+  {
+   "name": "TASK_DUCK",
+   "hash": "0x679453dc5eb4a040",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "p0"
+    },
+    {
+     "type": "int",
+     "name": "p1"
+    }
+   ],
+   "refines": true,
+   "comment": "Live 2026-12-08: works: an NPC kneels for the given ms."
+  },
+  {"name": "TASK_SHOOT_WITH_WEAPON", "hash": "0xd675188df7556a17", "return_type": "void", "comment": "Live 2026-12-20: HANGS THE GAME. Called with the player's own ped and the held pistol's 32-bit weapon hash as p1: the game froze at once and the server dropped the player 30 s later as hung. What p1 really is (perhaps a pointer to a block) is not checked; not tried on an NPC.", "refines": true, "tested": false, "avoid": true},
+  {"name": "TASK_PUT_PED_DIRECTLY_INTO_MELEE", "hash": "0x789001c6e3932eb5", "return_type": "void", "comment": "Live 2026-12-20: HANGS THE GAME. Called with the player's own ped as a two-slot guid (holding a bat, another player 1.2 m away) and nothing more: the game froze at once. The catalog lists a single 8-byte slot here; what it wants is not checked. Not tried on an NPC.", "refines": true, "tested": false, "avoid": true}
+ ],
+ "WEAPON": [
+  {"name": "SET_PED_DROPS_WEAPONS_WHEN_DEAD", "hash": "0xe2e62e57b89518d3", "return_type": "void", "params": [{"type": "Entity", "name": "ped"}, {"type": "int", "name": "p1"}, {"type": "int", "name": "p2"}], "comment": "Live 2026-12-23 on the player, killed by a 50 m fall: with (0,0), (1,0), (0,1) the rifle in hand fell (a look only: it cannot be picked up) and stayed in the inventory; with (0,0), (1,0), (1,1) the pistol never fell. No setting changed anything seen.", "refines": true, "tested": false},
+  {
+   "name": "_GET_DEFAULT_UNARMED_WEAPON_HASH",
+   "hash": "0x12d191def700ef66",
+   "return_type": "Hash",
+   "refines": true,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    }
+   ],
+   "comment": "0x5595784F for the player: weapon hashes are 32-bit here."
+  },
+  {
+   "name": "_GIVE_WEAPON_TO_PED",
+   "hash": "0xcac8b3fe410db19e",
+   "tested": false,
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "uint32_t",
+     "name": "weapon"
+    },
+    {
+     "type": "int",
+     "name": "ammo"
+    },
+    {
+     "type": "Any",
+     "name": "p3"
+    },
+    {
+     "type": "int",
+     "name": "p4"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x4A87E00. Unnamed in the database. Reaches the same core as the weapon-collection native and returns the weapon. Slots: ped guid (q q), weapon hash (i, 32-bit, see _GET_DEFAULT_UNARMED_WEAPON_HASH), ammo (i), u64, int. Live 2026-12-08: with FiveM's pistol hash (0x1B06D571) it returned 0x2837B0008 but HAS_PED_GOT_WEAPON stayed false (that hash may not be a weapon here; HAS_PED_GOT_WEAPON is true for the unarmed hash 0x5595784F). Later the same night: also fails with real weapon hashes from the weapon table, on an NPC and on the player. Use _GIVE_WEAPON_TO_PED_BY_DESCRIPTOR instead."
+  },
+  {
+   "name": "GET_PED_WEAPON_GUID_AT_ATTACH_POINT",
+   "hash": "0xa71add9a96d61dde",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "p0"
+    },
+    {
+     "type": "Any",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "p2"
+    },
+    {
+     "type": "int",
+     "name": "p3"
+    }
+   ],
+   "refines": true,
+   "tested": true,
+   "comment": "Live 2026-12-16 on the own ped: (ped, &guid, place, 0) writes the item's guid, two words seen. The drawn weapon was at place 0, a stowed rifle at 9; 2 and 3 held other items. GET_CURRENT_PED_WEAPON takes the same places."
+  },
+  {
+   "name": "_REMOVE_WEAPON_FROM_PED_BY_GUID",
+   "hash": "0x6e7eeb7aae3c48ea",
+   "return_type": "int",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "p0"
+    },
+    {
+     "type": "Any",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "p2"
+    }
+   ],
+   "refines": true,
+   "tested": true,
+   "comment": "Live 2026-12-16 on the own ped: (ped, &guid, 0) takes a drawn or a stowed weapon away; HAS_PED_GOT_WEAPON then says no. Still found in the same tick, gone a second later. The int returned (983040, 1310720) is not understood."
+  },
+  {
+   "name": "GET_CURRENT_PED_WEAPON",
+   "hash": "0x465fe2abc5781bb4",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "p0"
+    },
+    {
+     "type": "Any",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "p2"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    }
+   ],
+   "refines": true,
+   "comment": "Live 2026-12-08: faults when the out pointer is null: pass a real one."
+  },
+  {
+   "name": "HAS_PED_GOT_WEAPON",
+   "hash": "0x770bd74372134fd0",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "p0"
+    },
+    {
+     "type": "int",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "p2"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    }
+   ],
+   "refines": true,
+   "comment": "Live 2026-12-08: works with (guid, hash, 0, false)."
+  },
+  {
+   "name": "SET_CURRENT_PED_WEAPON",
+   "hash": "0xab6883f352096d4d",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "p0"
+    },
+    {
+     "type": "int",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "p2"
+    },
+    {
+     "type": "int",
+     "name": "p3"
+    },
+    {
+     "type": "int",
+     "name": "p4"
+    },
+    {
+     "type": "int",
+     "name": "p5"
+    },
+    {
+     "type": "int",
+     "name": "p6"
+    }
+   ],
+   "refines": true,
+   "comment": "Live 2026-12-08: works with (guid, hash, 1, 0, 0, 0, 0) for a weapon the ped carries."
+  },
+  {
+   "name": "_GIVE_WEAPON_TO_PED_BY_DESCRIPTOR",
+   "hash": "0xf6b90b9a3b4f8493",
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "uint64_t",
+     "name": "d0"
+    },
+    {
+     "type": "uint64_t",
+     "name": "d1"
+    },
+    {
+     "type": "uint64_t",
+     "name": "weapon"
+    },
+    {
+     "type": "uint64_t",
+     "name": "ammoModeAndAmmo"
+    },
+    {
+     "type": "uint64_t",
+     "name": "d4"
+    },
+    {
+     "type": "uint64_t",
+     "name": "equipModeAndD11"
+    },
+    {
+     "type": "uint64_t",
+     "name": "p7"
+    },
+    {
+     "type": "int",
+     "name": "p8"
+    }
+   ],
+   "comment": "title+0x4A87F20, descriptor reader +0x192DA80. THE WORKING WAY TO ARM A PED. Live 2026-12-08: an NPC given the pistol had it (HAS_PED_GOT_WEAPON) and held it after SET_CURRENT_PED_WEAPON. The 48-byte descriptor as 32-bit fields: [4] weapon hash, [5] a collection hash instead, [6] ammo mode (1: [7] is the count), [7] ammo, [10] equip mode. Asynchronous. All fields but the weapon zero gives 119 of the 168 table weapons; asking for ammo fails for weapons that take none. p8 is the type of the result object it makes (hidden type arg): pass 0x80000004 (ID_BOX), never 0. With 0 the title's script garbage collector steps into the object and faults where the word there is not zero (PS5, game+0x2c070e4, 2026-12-18); 0x80000004 held through 256 checked gives."
+  },
+  {
+   "name": "SET_PED_AMMO_BY_TYPE",
+   "hash": "0xee189281a02e1e0f",
+   "return_type": "void",
+   "refines": true,
+   "tested": false,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "uint32_t",
+     "name": "ammoType"
+    },
+    {
+     "type": "int",
+     "name": "amount"
+    },
+    {
+     "type": "uint32_t",
+     "name": "reason"
+    }
+   ],
+   "comment": "Sets the count of an ammo type (GET_PED_AMMO_TYPE_FROM_WEAPON), magazine included. Static 2026-12-20: the worker (title+0x5BEBE90) calls the setter at title+0x1DE4920, which reads the count held and adds the difference when asked for more (raising with reason 0 was seen live, issue #364); asked for less, it calls the removal at title+0x11FC840 with the reason. The removal goes on only for joaat(\"GIVEN\") 0x931119C0, joaat(\"DROPPED\") 0x8C646009, joaat(\"USED\") 0x518E5C1C and 0x3B8F078A (name not found); any other reason (0, 1 and joaat(\"REMOVE_REASON_DEFAULT\") 0x2188E0A3 included) does nothing, which is why lowering was never seen. FasterMP lowers with USED. Lowering not yet checked live."
+  }
+ ],
+ "NETWORK": [
+  {
+   "name": "NETWORK_RESURRECT_LOCAL_PLAYER",
+   "hash": "0x557c530415dc3b61",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "Vector3",
+     "name": "pos"
+    },
+    {
+     "type": "float",
+     "name": "heading"
+    },
+    {
+     "type": "int",
+     "name": "p2"
+    },
+    {
+     "type": "Any",
+     "name": "unused"
+    },
+    {
+     "type": "Vector3",
+     "name": "p4"
+    },
+    {
+     "type": "bool",
+     "name": "p5"
+    }
+   ],
+   "comment": "title+0x4C15360 -> title+0x4C1DAD0. Works in free roam (no network needed): brings the dead local player back at pos, heading in RADIANS. Slot 4 is not read; p5 picks flags 73 (true) or 77 (false). FasterMP: world::resurrect."
+  },
+  {
+   "name": "NETWORK_GET_ENTITY_IS_NETWORKED",
+   "hash": "0xb8623387387d86a6",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): returns false. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "NETWORK_HAS_CONTROL_OF_NETWORK_ID",
+   "hash": "0x1fdeae79b2c9f8f0",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): returns true. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "NETWORK_IS_HOST_OF_THIS_SCRIPT",
+   "hash": "0x19f9e54a7c32665e",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): returns true. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "NETWORK_REQUEST_CONTROL_OF_NETWORK_ID",
+   "hash": "0xd050042f598f4c99",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): does nothing. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "NETWORK_UNREGISTER_NETWORKED_ENTITY",
+   "hash": "0x446fc7298c97197c",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): does nothing. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "SET_NETWORK_ID_EXISTS_ON_ALL_MACHINES",
+   "hash": "0x77059c371fa17e57",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): does nothing. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "_NETWORK_GET_PLAYER_OWNER_OF_NETWORK_ID",
+   "hash": "0xbc36a7c1593f878b",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): returns 255 (no player). The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "NETWORK_GET_PLAYER_FROM_GAMER_HANDLE",
+   "hash": "0xa5f5b6231a09763",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): returns 255 (no player). The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT",
+   "hash": "0x9616aca1d6ef9966",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): returns false. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "NETWORK_CAN_BAIL",
+   "hash": "0x7b86339ea7f31bbc",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): returns false. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "NETWORK_CHECK_ACCESS_AND_ALERT_IF_FAIL",
+   "hash": "0x8b21e109d57eed56",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): returns false. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "NETWORK_HANDLE_FROM_FRIEND",
+   "hash": "0x281e882d2ba347e8",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): does nothing. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  },
+  {
+   "name": "REMOVE_ALL_STICKY_BOMBS_FROM_ENTITY",
+   "hash": "0x47d536f28eaeca0b",
+   "refines": true,
+   "comment": "STUB in this build (IDA: the handler calls no worker): does nothing. The console build has no net-object layer: entity replication, ownership and migration natives are all stubs, so FasterMP replicates on its own (crates/larp-net)."
+  }
+ ],
+ "MISC": [
+  {"name": "_SET_WORLD_SYSTEM_ENABLED", "hash": "0x6da2fd9e44c7b556", "return_type": "void", "params": [{"type": "Hash", "name": "name"}, {"type": "bool", "name": "on"}], "tested": false, "comment": "Static only, title+0x3CD75A0. Switches a named world system (joaat of names in the story script, e.g. 'ATMs' 0x1C7A8485, 'Rentals' 0x2C71251F) on or off for the calling script: true adds a (script id, name) pair and the name to the set of systems on; false drops the caller's pair and the name unless another script holds it. A script that ends drops its pairs. FasterMP's empty world switches ATMs and Rentals off (#640), and with block_world_systems ten more whose joaat names match the story's hashes (Shops only with block_shops too): Shops 0x3BCF3E4C, FenceContact 0xC8D95C91, ActivityLocation 0x9559B6BD, ActivityLocations 0xBD25851A, AmbientMisc 0x47D19306, Basketball 0x602F31AB, Collectibles 0x9E20C73C, Enterprises 0xD52D0355, PhotoOps 0xACEB78B8, Stunts 0x84ED18E1. The story's 0x255E422A and 0x676EB230 match no known name."},
+  {"name": "_IS_WORLD_SYSTEM_ENABLED", "hash": "0x47b44f3d493ac37e", "return_type": "bool", "params": [{"type": "Hash", "name": "name"}], "tested": false, "comment": "Static only, title+0x3CD20F0. Whether the named world system is in the set _SET_WORLD_SYSTEM_ENABLED keeps."},
+  {
+   "name": "SET_WEATHER_TYPE",
+   "hash": "0x01f6a4a5a6e8b0e5",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "weather"
+    },
+    {
+     "type": "bool",
+     "name": "p1"
+    },
+    {
+     "type": "bool",
+     "name": "p2"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    },
+    {
+     "type": "float",
+     "name": "transition"
+    },
+    {
+     "type": "bool",
+     "name": "p5"
+    },
+    {
+     "type": "bool",
+     "name": "p6"
+    }
+   ],
+   "comment": "title+0x3E920D0. joaat('rain') = 0x54A69840 (with true,true,true,0.0,false,false and _SET_WEATHER_TYPE_FROZEN(true)) gave rain at once; the game then reports 0x2F55E2BE from _GET_NEXT/_PREV_WEATHER_TYPE_HASH_NAME. Free roam started on 0x93874CE2 -> 0x2ADBAD80 (names unknown; not FiveM's)."
+  },
+  {
+   "name": "SHOOT_SINGLE_BULLET_BETWEEN_COORDS",
+   "hash": "0x389f90d37989ab34",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "Vector3",
+     "name": "p0"
+    },
+    {
+     "type": "Vector3",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "p2"
+    },
+    {
+     "type": "bool",
+     "name": "p3"
+    },
+    {
+     "type": "int",
+     "name": "p4"
+    },
+    {
+     "type": "Vector3",
+     "name": "p5"
+    },
+    {
+     "type": "int",
+     "name": "p6"
+    },
+    {
+     "type": "float",
+     "name": "p7"
+    },
+    {
+     "type": "int",
+     "name": "p8"
+    }
+   ],
+   "refines": true,
+   "comment": "Live 2026-12-08: WORKS once a ped holds the weapon (given with _GIVE_WEAPON_TO_PED_BY_DESCRIPTOR): damage 30 took an NPC from 130 to 109, and a tracer shows. With no such ped about, the weapon is not loaded and nothing happens."
+  },
+  {
+   "name": "_REQUEST_STORY_RESUME",
+   "hash": "0xec53db2d723600cc",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "mode"
+    }
+   ],
+   "comment": "title+0x3C0F4D0 -> 0x2AFE990. Live 2026-12-12: with joaat('STORY000_RESUME') = 0x1DE05EB0 the title loads the story's mode again from the last save (about 15 to 20 s), as Load Game in the pause menu does; any other value is refused. Answers nothing (0) when it works. The mode's content is applied anew. Until the loading screen has come and gone there is no script world: other natives can fault (DOES_BLIP_EXIST did)."
+  }
+ ],
+ "CLOCK": [
+  {
+   "name": "_SET_MILLISECONDS_PER_GAME_MINUTE",
+   "hash": "0xb7253097fb1124c7",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "int",
+     "name": "ms"
+    }
+   ],
+   "comment": "title+0x3CD7780. Real handler, but does not hold in free roam: the clock went on at a game minute a real second. Stop the clock with PAUSE_CLOCK(true, 0) (that holds) and set it with SET_CLOCK_TIME instead."
+  },
+  {
+   "name": "PAUSE_CLOCK",
+   "hash": "0x6d40c881b2e5a6f3",
+   "return_type": "void",
+   "refines": true,
+   "params": [
+    {
+     "type": "bool",
+     "name": "paused"
+    },
+    {
+     "type": "Any",
+     "name": "p1"
+    }
+   ],
+   "comment": "title+0x3CD53C0. Holds: the minutes read the same 4 s later. FasterMP stops the clock and sets it to the server's every second."
+  }
+ ],
+ "GRAPHICS": [
+  {"name": "_WASH_DECALS_FROM_VEHICLE", "hash": "0x4dba312a4981ea48", "return_type": "void", "params": [{"type": "Vehicle", "name": "vehicle"}, {"type": "float", "name": "amount"}], "comment": "title+0x3C18590: unnamed in the database; a guid and a float, as FiveM's WASH_DECALS_FROM_VEHICLE(vehicle, p1). The name is ours, from that layout and where it lies. Live 2026-12-26 on the player's car with 1.0: the call is taken, the dirt level stays as it was, and bullet holes stay (they are damage, not decals). Whether it takes decals such as blood or mud off is not checked. sixm car_dirt.rs calls it with 1.0 for car.wash (after setting the dirt to 0) and FiveM's WashDecalsFromVehicle.", "tested": false},
+  {
+   "name": "_START_PARTICLE_FX_LOOPED_AT_COORD",
+   "hash": "0x98df1d7ac33cd18c",
+   "tested": false,
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "fx_name"
+    },
+    {
+     "type": "Vector3",
+     "name": "pos"
+    },
+    {
+     "type": "Vector3",
+     "name": "rot"
+    },
+    {
+     "type": "float",
+     "name": "scale"
+    },
+    {
+     "type": "bool",
+     "name": "flip_x"
+    },
+    {
+     "type": "bool",
+     "name": "flip_y"
+    },
+    {
+     "type": "bool",
+     "name": "flip_z"
+    },
+    {
+     "type": "Any",
+     "name": "p8"
+    },
+    {
+     "type": "int",
+     "name": "p9"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x3C16E50. Unnamed in the database; found through USE_PARTICLE_FX_ASSET's state (tools/natives/users.py). Starts a looped particle effect at a place and returns its handle. Slots: fx hash (i), pos (v), rot (v), scale (f), flip x/y/z (i i i), one unread slot, int. Call USE_PARTICLE_FX_ASSET first."
+  },
+  {
+   "name": "_START_PARTICLE_FX_LOOPED_ON_ENTITY_BONE",
+   "hash": "0x4f8d9bfb6f7973b3",
+   "tested": false,
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "fx_name"
+    },
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "int",
+     "name": "bone"
+    },
+    {
+     "type": "Vector3",
+     "name": "offset"
+    },
+    {
+     "type": "Vector3",
+     "name": "rot"
+    },
+    {
+     "type": "float",
+     "name": "scale"
+    },
+    {
+     "type": "bool",
+     "name": "flip_x"
+    },
+    {
+     "type": "bool",
+     "name": "flip_y"
+    },
+    {
+     "type": "bool",
+     "name": "flip_z"
+    },
+    {
+     "type": "Any",
+     "name": "p8"
+    },
+    {
+     "type": "int",
+     "name": "p9"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x3C16F00. Like the at-a-place looped starter, on an entity with a bone or index (i) after the entity. The entity is a guid (two slots)."
+  },
+  {
+   "name": "_START_PARTICLE_FX_LOOPED_ON_ENTITY",
+   "hash": "0x5841bd5608ddae5f",
+   "tested": false,
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "fx_name"
+    },
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "Vector3",
+     "name": "offset"
+    },
+    {
+     "type": "Vector3",
+     "name": "rot"
+    },
+    {
+     "type": "float",
+     "name": "scale"
+    },
+    {
+     "type": "bool",
+     "name": "flip_x"
+    },
+    {
+     "type": "bool",
+     "name": "flip_y"
+    },
+    {
+     "type": "bool",
+     "name": "flip_z"
+    },
+    {
+     "type": "Any",
+     "name": "p8"
+    },
+    {
+     "type": "int",
+     "name": "p9"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x3C16FD0. Like the at-a-place looped starter, on an entity. The entity is a guid (two slots)."
+  },
+  {
+   "name": "_START_PARTICLE_FX_NON_LOOPED_AT_COORD",
+   "hash": "0xaef262dad70a4ba1",
+   "tested": false,
+   "return_type": "int",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "fx_name"
+    },
+    {
+     "type": "Vector3",
+     "name": "pos"
+    },
+    {
+     "type": "Vector3",
+     "name": "rot"
+    },
+    {
+     "type": "float",
+     "name": "scale"
+    },
+    {
+     "type": "bool",
+     "name": "flip_x"
+    },
+    {
+     "type": "bool",
+     "name": "flip_y"
+    },
+    {
+     "type": "bool",
+     "name": "flip_z"
+    },
+    {
+     "type": "Any",
+     "name": "p8"
+    },
+    {
+     "type": "int",
+     "name": "p9"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x3C178A0. Unnamed in the database; found through USE_PARTICLE_FX_ASSET's state (tools/natives/users.py). Starts a one-shot particle effect at a place (returns 0). Slots: fx hash (i), pos (v), rot (v), scale (f), flip x/y/z (i i i), one unread slot, int. Call USE_PARTICLE_FX_ASSET first."
+  },
+  {
+   "name": "_START_PARTICLE_FX_NON_LOOPED_ON_PED_BONE",
+   "hash": "0x57ce79c1e5d77da6",
+   "tested": false,
+   "return_type": "int",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "fx_name"
+    },
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "int",
+     "name": "bone"
+    },
+    {
+     "type": "Vector3",
+     "name": "offset"
+    },
+    {
+     "type": "Vector3",
+     "name": "rot"
+    },
+    {
+     "type": "float",
+     "name": "scale"
+    },
+    {
+     "type": "bool",
+     "name": "flip_x"
+    },
+    {
+     "type": "bool",
+     "name": "flip_y"
+    },
+    {
+     "type": "bool",
+     "name": "flip_z"
+    },
+    {
+     "type": "Any",
+     "name": "p8"
+    },
+    {
+     "type": "int",
+     "name": "p9"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x3C17950. Like the at-a-place one-shot starter, on an entity with a bone or index (i) after the entity. The entity is a guid (two slots)."
+  },
+  {
+   "name": "_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY",
+   "hash": "0xeccbf9dea3198df7",
+   "tested": false,
+   "return_type": "int",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "fx_name"
+    },
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "Vector3",
+     "name": "offset"
+    },
+    {
+     "type": "Vector3",
+     "name": "rot"
+    },
+    {
+     "type": "float",
+     "name": "scale"
+    },
+    {
+     "type": "bool",
+     "name": "flip_x"
+    },
+    {
+     "type": "bool",
+     "name": "flip_y"
+    },
+    {
+     "type": "bool",
+     "name": "flip_z"
+    },
+    {
+     "type": "Any",
+     "name": "p8"
+    },
+    {
+     "type": "int",
+     "name": "p9"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x3C17A30. Like the at-a-place one-shot starter, on an entity. The entity is a guid (two slots)."
+  }
+ ],
+ "PERSCHAR": [
+  {
+   "name": "_CREATE_PERSISTENT_CHARACTER",
+   "hash": "0x9a7c26aeb0891c98",
+   "refines": true,
+   "tested": false,
+   "return_type": "Entity",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "character"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x4BC9120. Takes a 32-bit character id and returns a 16-byte persistent-character handle (two slots), not a ped: spawn it with _FORCE_SPAWN_PERSCHAR. Maybe how the story makes the other protagonist."
+  },
+  {
+   "name": "_FORCE_SPAWN_PERSCHAR",
+   "hash": "0x88668b8df3523c56",
+   "refines": true,
+   "tested": false,
+   "return_type": "Ped",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "perschar"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x4BCA310. Takes the 16-byte handle from _CREATE_PERSISTENT_CHARACTER (not a vector, as the database has it) and returns the character's ped (guid)."
+  },
+  {
+   "name": "_GET_PERSCHAR_OUTFIT",
+   "hash": "0x8213fcac2369aa2b",
+   "refines": true,
+   "tested": false,
+   "return_type": "int",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "character"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x4BCDFE0. The character's outfit (a preset of its model)."
+  },
+  {
+   "name": "_SET_PERSCHAR_OUTFIT",
+   "hash": "0x12e2f421d207632d",
+   "refines": true,
+   "tested": false,
+   "return_type": "void",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "character"
+    },
+    {
+     "type": "int",
+     "name": "outfit"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x4BDAE40. Outfits are per-model presets: title+0xDDDF80(ped, outfit) checks that one exists for the ped's model."
+  }
+ ],
+ "INVENTORY": [
+  {
+   "name": "_INVENTORY_GET_INVENTORY_ID_FROM_PED",
+   "hash": "0x5c09919cec2dcb5d",
+   "refines": true,
+   "tested": true,
+   "return_type": "int",
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    }
+   ],
+   "comment": "Live 2026-12-21: gave the player's own inventory id (0xC0000002), taken by the equip calls. (Argument slots from tools/natives/sigs.py). title+0x3E8A2D0. The ped's inventory id, used by the other INVENTORY natives. In memory a look is this inventory: title+0x50AB0D0(ped handle) gives the inventory object, its item set for the character is *(inv + 112 + 8*slot) (slot = BYTE4 of *(title+0xA945280), 4 for the save's player); set +8 the item pointers, +16 u16 count; item +64 u32 category hash, +56 -> +8 u32 item hash, +68 bit 0 equipped. That read path was checked live (63 items, 9 equipped); tools/natives/probe_items.py reads it. Live 2026-12-08: 0xC0000003 for the save's player."
+  },
+  {
+   "name": "INVENTORY_GET_INVENTORY_ITEM",
+   "hash": "0x3b546f7668ff1710",
+   "refines": true,
+   "tested": false,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "int",
+     "name": "inventory"
+    },
+    {
+     "type": "Any",
+     "name": "p1"
+    },
+    {
+     "type": "Any",
+     "name": "p2"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x3E8A4B0. Slots i q q (the database lists a fourth that is not read). Called by the scripts at load."
+  },
+  {
+   "name": "_INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT",
+   "hash": "0x4da0a53541feda8e",
+   "refines": true,
+   "tested": false,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "int",
+     "name": "inventory"
+    },
+    {
+     "type": "Any",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "slot"
+    },
+    {
+     "type": "int",
+     "name": "p3"
+    },
+    {
+     "type": "Any",
+     "name": "out"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x3E8A130. Slots i q i i q; the slot is likely a clothing category hash (as the item's +64)."
+  },
+  {
+   "name": "INVENTORY_GET_GUID_FROM_ITEMID",
+   "hash": "0xe7a37576779202c1",
+   "refines": true,
+   "tested": false,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "int",
+     "name": "inventory"
+    },
+    {
+     "type": "Any",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "item"
+    },
+    {
+     "type": "int",
+     "name": "p3"
+    },
+    {
+     "type": "Any",
+     "name": "out"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x3E8A200. Slots i q i i q: an item hash to the item's guid."
+  },
+  {
+   "name": "_REMOVE_INVENTORY_GUID_FOR_MOVE",
+   "hash": "0xd7510256c5c1ae15",
+   "tested": true,
+   "return_type": "int",
+   "params": [
+    {
+     "type": "int",
+     "name": "inventory"
+    },
+    {
+     "type": "Any",
+     "name": "guid"
+    }
+   ],
+   "comment": "Live 2026-12-21: puts an owned weapon on the body, as the gun shop's Equip (recorded with fxtrace as the call the shop makes). Name from rage.tools. Answers a transaction id, or 0. The guid is by pointer, as the natives give it: each half has its two 32-bit words the other way round than the item's own +0x20; in the item's order it answers 0 and does nothing."
+  },
+  {
+   "name": "_REMOVE_INVENTORY_ITEM_BY_GUID",
+   "hash": "0x3785b81de362c478",
+   "tested": true,
+   "return_type": "int",
+   "params": [
+    {
+     "type": "int",
+     "name": "inventory"
+    },
+    {
+     "type": "Any",
+     "name": "guid"
+    }
+   ],
+   "comment": "Live 2026-12-21: takes a weapon off the body; it stays owned, as the gun shop's Unequip (recorded with fxtrace as the call the shop makes). Name from rage.tools. Not tried on one that is only owned, which it may delete. Answers a transaction id, or 0. The guid is by pointer, as the natives give it: each half has its two 32-bit words the other way round than the item's own +0x20; in the item's order it answers 0 and does nothing."
+  },
+  {
+   "name": "_INVENTORY_EQUIP_ITEM_WITH_GUID",
+   "hash": "0x7ad89f2f8cbcee1d",
+   "refines": true,
+   "tested": true,
+   "return_type": "int",
+   "params": [
+    {
+     "type": "int",
+     "name": "inventory"
+    },
+    {
+     "type": "Any",
+     "name": "guid"
+    },
+    {
+     "type": "bool",
+     "name": "equip"
+    },
+    {
+     "type": "int",
+     "name": "p3"
+    }
+   ],
+   "comment": "Live 2026-12-21: puts the Body Armor on (p3 the slot 0x9FD13851) and takes it off (p3 0). IDA 2026-12-08 (worker title+0x3EABAB0): args are inventory id, item guid pointer, equip (bool), int reason. It only equips or unequips an item the inventory already holds, and does nothing if the item is already in that state. (Argument slots from tools/natives/sigs.py). title+0x3E89DC0. Slots i q i i. The likeliest native to put a player's look on a ped: the item's guid (from INVENTORY_GET_GUID_FROM_ITEMID) by pointer."
+  }
+ ],
+ "ITEMDATABASE": [
+  {
+   "name": "_ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY",
+   "hash": "0xa88bd51a7a9006d3",
+   "refines": true,
+   "tested": false,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "int",
+     "name": "p0"
+    },
+    {
+     "type": "int",
+     "name": "item"
+    },
+    {
+     "type": "int",
+     "name": "category"
+    },
+    {
+     "type": "int",
+     "name": "p3"
+    }
+   ],
+   "comment": "Not live-tested: IDA only (argument slots from tools/natives/sigs.py). title+0x3E8C930. Slots i i i i: whether an item goes in a clothing category (1472235420 is the whole-outfit slot)."
+  }
+ ],
+ "DECORATOR": [
+  {
+   "name": "DECOR_REGISTER",
+   "refines": true,
+   "return_type": "void",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "name"
+    },
+    {
+     "type": "int",
+     "name": "type"
+    }
+   ],
+   "comment": "title+0x3CDA690 -> title+0x3CDA920: _DECOR_REGISTER_NETWORKED(name, type, true), so every decorator is registered as networked (the flag is kept but this build has no network to act on it). The name is a 32-bit hash (joaat), not a string. Types 2 bool and 3 int checked; 1 to 7 all register. Does nothing while the registry is locked (the story locks it): call _DECOR_UNLOCK_REGISTRATION first. Live 2026-12-08 on the player.",
+   "hash": "0xb1c3c94cf4dac29b"
+  },
+  {
+   "name": "_DECOR_REGISTER_NETWORKED",
+   "refines": true,
+   "return_type": "void",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "name"
+    },
+    {
+     "type": "int",
+     "name": "type"
+    },
+    {
+     "type": "bool",
+     "name": "networked"
+    }
+   ],
+   "comment": "title+0x3CDA630 -> title+0x3CDA930 -> title+0x267EFD0 on the registry at *(title+0x92DF768), unless the lock byte title+0x92DF760 is set. The third argument is the networked (replicated) flag; DECOR_REGISTER passes true.",
+   "hash": "0x7748093dba78c8b0"
+  },
+  {
+   "name": "DECOR_IS_REGISTERED_AS_TYPE",
+   "refines": true,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "uint32_t",
+     "name": "name"
+    },
+    {
+     "type": "int",
+     "name": "type"
+    }
+   ],
+   "comment": "title+0x3CDA590. True once DECOR_REGISTER took (false while the registry was locked). Live 2026-12-08 on the player.",
+   "hash": "0x3f960d8d8dcaad87"
+  },
+  {
+   "name": "DECOR_SET_INT",
+   "refines": true,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    },
+    {
+     "type": "int",
+     "name": "value"
+    }
+   ],
+   "comment": "title+0x3CDA220. The decorator data is an extension on the entity (looked up by type id *(title+0x9DC6254) under the entity's lock). 4242 set on the player read back with DECOR_GET_INT. Live 2026-12-08 on the player.",
+   "hash": "0xad59f6f01770b280"
+  },
+  {
+   "name": "DECOR_GET_INT",
+   "refines": true,
+   "return_type": "int",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    }
+   ],
+   "comment": "title+0x3CDA430. Live 2026-12-08 on the player.",
+   "hash": "0x889d0264bb249d8d"
+  },
+  {
+   "name": "DECOR_SET_BOOL",
+   "refines": true,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    },
+    {
+     "type": "bool",
+     "name": "value"
+    }
+   ],
+   "comment": "title+0x3CDA1B0. Round trip with DECOR_GET_BOOL on a type-2 decorator. Live 2026-12-08 on the player.",
+   "hash": "0x64e3c88d01d91b9f"
+  },
+  {
+   "name": "DECOR_GET_BOOL",
+   "refines": true,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    }
+   ],
+   "comment": "title+0x3CDA3D0. Live 2026-12-08 on the player.",
+   "hash": "0x8e544e68210c0e4f"
+  },
+  {
+   "name": "DECOR_EXIST_ON",
+   "refines": true,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    }
+   ],
+   "comment": "title+0x3CDA370. True after a set, false after DECOR_REMOVE. Live 2026-12-08 on the player.",
+   "hash": "0xcb9b2320262e3240"
+  },
+  {
+   "name": "DECOR_REMOVE",
+   "refines": true,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    }
+   ],
+   "comment": "title+0x3CDA720. Live 2026-12-08 on the player.",
+   "hash": "0x85f775e2d4580a78"
+  },
+  {
+   "name": "DECOR_SET_STRING",
+   "refines": true,
+   "tested": false,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    },
+    {
+     "type": "uint32_t",
+     "name": "value_hash"
+    }
+   ],
+   "comment": "title+0x3CDA300. Takes a 32-bit value (a string's hash, as FiveM stores string decorators), not a string. Returned true on a type-2 name but _DECOR_GET_STRING read 0: the right type number is not known yet.",
+   "hash": "0x850203f98e3e5c"
+  },
+  {
+   "name": "_DECOR_LOCK_REGISTRATION",
+   "hash": "0x973e4d2e393ff19e",
+   "return_type": "void",
+   "params": [],
+   "comment": "title+0x3CDA5F0 -> title+0x3CDA950: sets the registry lock byte title+0x92DF760. After it DECOR_REGISTER does nothing. Live 2026-12-08 on the player."
+  },
+  {
+   "name": "_DECOR_UNLOCK_REGISTRATION",
+   "hash": "0xb6d82eb7fc834996",
+   "return_type": "void",
+   "params": [],
+   "comment": "title+0x3CDA6E0 -> title+0x3CDA910: clears the registry lock. The story leaves the registry locked in free roam: a mod must call this before DECOR_REGISTER, then may lock it again. Live 2026-12-08 on the player."
+  },
+  {
+   "name": "_DECOR_SET_UINT64",
+   "hash": "0xc7e1919b2766ae15",
+   "tested": false,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    },
+    {
+     "type": "uint64_t",
+     "name": "value"
+    }
+   ],
+   "comment": "title+0x3CDA290 -> title+0x3CDAD00, between DECOR_SET_INT and DECOR_SET_STRING. Slots v i q: a 64-bit value. Live: returns true and DECOR_EXIST_ON becomes true for any registered type, but _DECOR_GET_UINT64 read 0 (type number unknown)."
+  },
+  {
+   "name": "_DECOR_GET_UINT64",
+   "hash": "0x6b9d823f6721fbb8",
+   "tested": false,
+   "return_type": "Any",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    }
+   ],
+   "comment": "title+0x3CDA490 -> title+0x3CDAA40 (reads with title+0x5CBFD30 into a 64-bit value), after DECOR_GET_INT."
+  },
+  {
+   "name": "_DECOR_GET_STRING",
+   "hash": "0x3b4dc664b99d2889",
+   "tested": false,
+   "return_type": "int",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    }
+   ],
+   "comment": "title+0x3CDA4F0 -> title+0x3CDA9C0 (reads a 32-bit value with title+0x267EA20): the value DECOR_SET_STRING stores, likely."
+  },
+  {
+   "name": "_DECOR_IS_STRING_EQUAL",
+   "hash": "0xd7b73299bfa908e6",
+   "tested": false,
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "uint32_t",
+     "name": "name"
+    },
+    {
+     "type": "uint32_t",
+     "name": "value_hash"
+    }
+   ],
+   "comment": "title+0x3CDA7D0 -> title+0x3CDA840: reads like _DECOR_GET_STRING and compares with the third argument."
+  }
+ ],
+ "CAMERA": [
+  {"name": "SHAKE_GAMEPLAY_CAM", "hash": "0xafadfad6264ce4b9", "return_type": "void", "params": [{"type": "uint32_t", "name": "shakeName"}, {"type": "float", "name": "intensity"}], "comment": "Live 2026-12-23: the shake's name as its joaat. Seen shaking (IS_GAMEPLAY_CAM_SHAKING true after 1 s): HAND_SHAKE, DRUNK_SHAKE, SMALL_EXPLOSION_SHAKE, MEDIUM_EXPLOSION_SHAKE, LARGE_EXPLOSION_SHAKE, JOLT_SHAKE, VIBRATE_SHAKE. ROAD_VIBRATION_SHAKE read false after 1 s; a made-up hash shakes nothing and reads false. Goes on until stopped.", "refines": true, "tested": true},
+  {"name": "STOP_GAMEPLAY_CAM_SHAKING", "hash": "0x6f049a061f21bc2d", "return_type": "void", "params": [{"type": "bool", "name": "now"}], "comment": "Live 2026-12-23: true stops at once; false dies away (IS_GAMEPLAY_CAM_SHAKING true about 2 s more).", "refines": true, "tested": true},
+  {"name": "SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE", "hash": "0x3b5bb7c7a8f1ca0a", "return_type": "void", "params": [{"type": "float", "name": "amplitude"}], "comment": "Live 2026-12-23: 3.0 on a running DRUNK_SHAKE of 1.0 shook visibly harder.", "refines": true, "tested": true},
+  {"name": "IS_GAMEPLAY_CAM_SHAKING", "hash": "0x5f5b241015b3a0b5", "return_type": "bool", "params": [], "comment": "Live 2026-12-23: true while a shake runs and while a stop with false dies away; false after a stop with true.", "refines": true, "tested": true},
+  {
+   "name": "GET_FINAL_RENDERED_CAM_COORD",
+   "hash": "0x13d4be90acad1fda",
+   "return_type": "Vector3",
+   "params": [],
+   "refines": true,
+   "comment": "Live 2026-12-08: works."
+  },
+  {
+   "name": "GET_FINAL_RENDERED_CAM_ROT",
+   "hash": "0x7a22d9359fd97a42",
+   "return_type": "Vector3",
+   "params": [
+    {
+     "type": "int",
+     "name": "p0"
+    }
+   ],
+   "refines": true,
+   "tested": true,
+   "comment": "Live 2026-12-08: rotation is in radians (x pitch, z heading; forward = (-sin z, cos z)). Live 2026-12-26, (2) in the driver's seat aiming out of the window: the view, in radians, as on foot."
+  }
+ ],
+ "STREAMING": [
+  {"name": "REQUEST_ANIM_DICT", "hash": "0xcde06b4b579d5d52", "return_type": "void", "params": [{"type": "int", "name": "dict"}], "comment": "Live 2026-12-14: dict is joaat of the lowercase dictionary name (ambient@iteminteraction@cellphone@lh@portrait@hud = 0x44450408), not a string.", "refines": true, "tested": true},
+  {"name": "HAS_ANIM_DICT_LOADED", "hash": "0xff64bf35d8009017", "return_type": "bool", "params": [{"type": "int", "name": "dict"}], "comment": "Live 2026-12-14: dict as joaat of its name; true a frame or two after REQUEST_ANIM_DICT for the dictionaries tried.", "refines": true, "tested": true}
+ ],
+ "LAW": [
+  {"name": "SET_POLICE_IGNORE_PLAYER", "hash": "0x3cdc5451252f7504", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "bool", "name": "ignore"}], "comment": "Tested during Free Roam respawn together with clearing wanted stars. Police stopped targeting the revived player. Layout from the LAW catalog and Kerosene (https://kerosene.gg/research/player/wanted-level/).", "tested": true},
+  {"name": "_RAISE_PLAYER_WANTED_LEVEL", "hash": "0x88c97e5e37d82c5f", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "level"}], "comment": "Tested in Free Roam with two players. The second player inherited the higher wanted level when they entered the same car. Layout from the LAW catalog and Kerosene (https://kerosene.gg/research/player/wanted-level/).", "tested": true}
+ ],
+ "PLAYER": [
+  {
+   "name": "IS_PLAYER_FREE_AIMING",
+   "hash": "0xb41e31626c906982",
+   "return_type": "bool",
+   "params": [
+    {
+     "type": "bool",
+     "name": "p0"
+    }
+   ],
+   "refines": true,
+   "tested": true,
+   "comment": "Live 2026-12-08: works: true while the aim trigger is held. Live 2026-12-26, (0) polled every 0.4 s in the driver's seat with a pistol: true while aiming out of the window, false for a moment between shots."
+  },
+  {
+   "name": "_SET_MAX_AMBIENT_PED_DENSITY_MULTIPLIER",
+   "hash": "0x370cefe995818886",
+   "return_type": "void",
+   "params": [
+    {
+     "type": "float",
+     "name": "cap"
+    }
+   ],
+   "comment": "title+0x4506C90 -> 0x3B6E490. Ceiling on ambient people density (title+0x6D31B58, 0..1, kept until set again). Checked live 2026-12-12 (0.5 then 1.0).",
+   "tested": true
+  },
+  {
+   "name": "IS_PLAYER_BEING_ARRESTED",
+   "hash": "0x9c3a7c8b37e7c516",
+   "return_type": "bool",
+   "refines": true,
+   "tested": false,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "bool",
+     "name": "p1"
+    }
+   ],
+   "comment": "title+0x3e8bb00 (catalog slots q q i -> q, real handler). Community DB name; takes the 128-bit player ped guid (two slots) and a flag (world::being_arrested passes false). Not yet live-tested."
+  },
+  {
+   "name": "RESET_PLAYER_ARREST_STATE",
+   "hash": "0x3ce0e8afed6e86ce",
+   "return_type": "void",
+   "refines": true,
+   "tested": false,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    }
+   ],
+   "comment": "title+0x3e8f900 (catalog slots q q -> void, real handler). Community DB name; takes the 128-bit player ped guid (two slots). Used by world::reset_arrest_state; not yet live-tested."
+  },
+  {
+   "name": "_SET_DISABLE_PLAYER_WANTED_LEVEL",
+   "hash": "0xc6e004e4798b2ec7",
+   "return_type": "void",
+   "refines": true,
+   "tested": false,
+   "params": [
+    {
+     "type": "Ped",
+     "name": "ped"
+    },
+    {
+     "type": "int",
+     "name": "disable"
+    }
+   ],
+   "comment": "title+0x3e91860 (catalog slots q q i -> void, real handler). Community DB name; takes the 128-bit player ped guid (two slots) and an int flag (1 to disable, 0 to restore). Called alongside SET_POLICE_IGNORE_PLAYER in wanted.rs and combat.rs; not independently live-tested."
+  },
+  {"name": "SET_PLAYER_FORCED_AIM", "hash": "0x514d02f02a033e99", "return_type": "void", "params": [{"type": "bool", "name": "p0"}, {"type": "bool", "name": "p1"}, {"type": "Entity", "name": "target"}, {"type": "int", "name": "p3"}, {"type": "int", "name": "p4"}, {"type": "bool", "name": "p5"}], "comment": "Live 2026-12-20: the two slots the database reads as a Vector3 take an entity. Called (0, 1, the other player's entity, 0, 0, 0), it held the player's aim on that player, steady. IS_PLAYER_FREE_AIMING_AT_ENTITY(0, entity) then read true. Aim fed with SET_CONTROL_VALUE_NEXT_FRAME flickers instead. Which of p0 and p1 is the player and which the switch, and whether passing p1 0 lets go, are not checked; p3 to p5 were only tried at 0.", "refines": true, "tested": true},
+  {"name": "IS_PLAYER_FREE_AIMING_AT_ENTITY", "hash": "0x978ec2da73983ee3", "return_type": "bool", "params": [{"type": "bool", "name": "p0"}, {"type": "Entity", "name": "entity"}], "comment": "Live 2026-12-20: (0, entity) read true while SET_PLAYER_FORCED_AIM held the player's aim on that entity, and false with no aim held.", "refines": true, "tested": true}
+ ],
+ "SHAPETEST": [
+  {"name": "START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "hash": "0x5ce1aa79c886f927", "return_type": "int", "params": [{"type": "Vector3", "name": "from"}, {"type": "Vector3", "name": "to"}, {"type": "int", "name": "flags"}, {"type": "Entity", "name": "ignore"}, {"type": "int", "name": "options"}], "comment": "Casts a line and gives a handle for GET_SHAPE_TEST_RESULT, which has the answer at once; 0 or less: no probe, so don't ask for a result. Eight slots: from (2), to (2), flags (1), ignore (2), options (1). Called with flags 1|2|4|8|16|64 (map, vehicles, people, objects and glass, as GTA V numbers them) and options 4 (pass things without collision there): each flag was not told apart here. Live 196 (Windows, 2026-12-20), by the combat roll: 28 rolls, up to eleven lines a frame, a handle every time; lines at walls hit, clear ones did not. Use taken from Kerosene (MIT), engine_vicehook.cpp.", "refines": true, "tested": true},
+  {"name": "GET_SHAPE_TEST_RESULT", "hash": "0xaef704e212175383", "return_type": "int", "params": [{"type": "int", "name": "handle"}, {"type": "uint64_t*", "name": "hit"}, {"type": "uint64_t*", "name": "end"}, {"type": "uint64_t*", "name": "normal"}, {"type": "uint64_t*", "name": "entity"}, {"type": "bool", "name": "p5"}], "comment": "2 when the answer is ready. Writes four cells of 16 bytes each, through pointers that must be 16-byte aligned: hit (its low byte, 0 or 1), end (x, y and z as floats: where the line stopped), normal (the same layout) and entity (what was hit, a guid). Kerosene's 8-byte aligned cells faulted. Live 196 (Windows, 2026-12-20), by the combat roll: 2 every time after the synchronous probe, with p5 false and four cells in one 64-byte buffer; hit, end and entity were read, normal was not. Cell layout from Kerosene (MIT), engine_vicehook.cpp.", "refines": true, "tested": true}
+ ],
+ "PAD": [
+  {
+   "name": "DISABLE_CONTROL_ACTION",
+   "hash": "0xf863094301664992",
+   "return_type": "void",
+   "params": [
+    {"type": "int", "name": "control"},
+    {"type": "int", "name": "action"},
+    {"type": "bool", "name": "disableRelatedActions"}
+   ],
+   "comment": "`action` is a 32-bit INPUT_* hash, like game_prompt's INPUT_AIM 0xF84FA74F, not a small index. Takes effect for one frame: call it every frame. Used by input.block with control 0. Not called in the game yet: whether control 0 and each hash take effect is unchecked.",
+   "refines": true,
+   "tested": false
+  },
+  {"name": "SET_CONTROL_VALUE_NEXT_FRAME", "hash": "0x045c4fa1175da798", "return_type": "bool", "params": [{"type": "int", "name": "control"}, {"type": "int", "name": "action"}, {"type": "float", "name": "value"}], "comment": "Live 2026-12-20, set every frame with control 0 and the INPUT_* hash as action (as DISABLE_CONTROL_ACTION): returned true. INPUT_AIM 1.0 raises the weapon in hand, but the aim flickers: SET_PLAYER_FORCED_AIM holds it steady. INPUT_LOOK_LR and INPUT_LOOK_UD turn the camera (fed the negative of the angle error, it settled on a target within about 0.03 rad). INPUT_ATTACK set this way reads back as pressed (GET_CONTROL_NORMAL 1.0, IS_CONTROL_PRESSED true, GET_CONTROL_VALUE 254) but never fires the weapon: not alone, not with INPUT_FRONTEND_RT, INPUT_ATTACK2 or INPUT_AIM_AND_FIRE, held or pulsed, after ENABLE_CONTROL_ACTION, window in front or not. To fire, use _SHOOT_TRIGGER_AT_COORDS. Live 2026-12-21: INPUT_MAP (0xE31C6A41, the key held to open the map) set to 1.0 for one frame opens the game's map page; with the map up it stays up (sixm map.open).", "refines": true, "tested": true},
+  {"name": "GET_CONTROL_NORMAL", "hash": "0xacd84a9c13c36472", "return_type": "float", "params": [{"type": "int", "name": "control"}, {"type": "int", "name": "action"}], "comment": "Live 2026-12-20 with control 0 and an INPUT_* hash: 1.0 for an action set with SET_CONTROL_VALUE_NEXT_FRAME. While a person aimed and fired by hand, it read above 0.5 for INPUT_AIM, INPUT_ATTACK, INPUT_FRONTEND_LT, INPUT_FRONTEND_RT and INPUT_INTERACT_LOCKON on the frame of each shot. Read from a script through another native bridge, not through a mod tick: whether a mod sees real keys this way is not checked.", "refines": true, "tested": true},
+  {"name": "IS_CONTROL_PRESSED", "hash": "0x6a8da5b50c5de432", "return_type": "bool", "params": [{"type": "int", "name": "control"}, {"type": "int", "name": "action"}], "comment": "Live 2026-12-20 with control 0 and an INPUT_* hash: true for INPUT_AIM and INPUT_ATTACK set with SET_CONTROL_VALUE_NEXT_FRAME.", "refines": true, "tested": true},
+  {"name": "GET_CONTROL_VALUE", "hash": "0x9792d3d826a18617", "params": [{"type": "int", "name": "control"}, {"type": "int", "name": "action"}], "comment": "Live 2026-12-20 with control 0 and an INPUT_* hash: 254 for INPUT_ATTACK set to 1.0 with SET_CONTROL_VALUE_NEXT_FRAME. Other values not read. The value is in the low 32 bits of the raw return; the return type stays the raw slot so existing callers still build.", "refines": true, "tested": true}
+ ],
+ "MOBILE": [
+  {"name": "_GET_MOBILE_PHONE_STATE_FOR_PED", "hash": "0xa0567ffc02a30d36", "return_type": "int", "params": [{"type": "Ped", "name": "ped"}], "comment": "title+0x4C135F0 -> 0x4C1FCD0. The state of the ped's phone: its phone component's +0x70, else a phone task's +0x290; -1 when it has none. What each value means is not known yet. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194 (player, offline, 2026-12-16): -1 no phone in hand; 9 out on the home screen or an app's screen; 13 the camera (Camera launched); 5 putting it away after back; 14 between the camera and -1 (second run, 2026-12-17); 0 right after picking a contact to call, then 4 about 2 s later until the call ended (-1). Other values not seen.", "tested": true},
+  {"name": "_SET_MOBILE_PHONE_STATE_FOR_PED", "hash": "0xc0e4642e65478112", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "state"}], "comment": "Static only, title+0x4C16E80 -> 0x4C1A250. -1 takes the phone away (calls the destroy path with false, false). A ped whose entity entry (title+0x4DA28F0) marks it kind 2 gets the state on its phone component; any other ped is given a phone task with that state (title+0xD92EB0). Which values are safe is not known. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194 (2026-12-17, on a clone and players' copies): does nothing on a ped with no phone; once _CREATE_MOBILE_PHONE_FOR_PED made one, 9, 13, 14, 0, 4 and 5 each show (home, camera, call poses). -1 does not put the phone away on a copy: use _DESTROY_MOBILE_PHONE_FOR_PED.", "tested": true},
+  {"name": "_IS_PED_MOBILE_PHONE_ACTIVE", "hash": "0x7030af245d52aa90", "return_type": "bool", "params": [{"type": "Ped", "name": "ped"}], "comment": "title+0x4C18200 -> 0x5E90680. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194: true for 20 ms to 1 s at each change of state (a move between states under way), false while the phone sits in one state or is away. Not 'the phone is out'.", "tested": true},
+  {"name": "_CREATE_MOBILE_PHONE_FOR_PED", "hash": "0x2efdebb5cedc5aa1", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "Any", "name": "unused"}, {"type": "int", "name": "state"}, {"type": "float", "name": "p3"}, {"type": "bool", "name": "p4"}, {"type": "uint64_t", "name": "model"}, {"type": "bool", "name": "p6"}], "comment": "Static only, title+0x4C12940 -> 0x4C22140, which packs the arguments into the struct _CREATE_MOBILE_PHONE_FOR_PED_WITH_PARAMS takes. The handler never reads slot 2. `model` goes through the model store (title+0xBF810). Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194 (2026-12-17): (ped, 0, state, 0.0, false, the player's phone model 27ff07a669b198f4, false) puts a phone in a clone's or a player copy's hand in that state. _GET_MOBILE_PHONE_STATE_FOR_PED reads -1 on it for a frame or more after; a copy far off can read -1 for seconds.", "tested": true},
+  {"name": "_CREATE_MOBILE_PHONE_FOR_PED_WITH_PARAMS", "hash": "0x540105f37d54fe21", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "Any", "name": "params"}], "comment": "Static only, title+0x4C128E0 -> 0x4C221A0. `params` points at a struct: +0 state (int), +4 float, +8 bool, +10h phone model (u64), +18h bool; 0 does nothing. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage).", "tested": false},
+  {"name": "_DESTROY_MOBILE_PHONE_FOR_PED", "hash": "0x90bbf18029130f9d", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "bool", "name": "p1"}, {"type": "bool", "name": "p2"}], "comment": "Static only, title+0x4C12E30 -> 0x4C1A2F0. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194 (2026-12-17): (ped, false, false) puts the phone away on a clone or a player copy.", "tested": true},
+  {"name": "_SET_MOBILE_PHONE_TASK_STATE_FOR_PED", "hash": "0x5014cbd0304182e2", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "state"}, {"type": "bool", "name": "p2"}, {"type": "float", "name": "p3"}], "comment": "Static only, title+0x4C18380 -> 0x4C18420. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194 (2026-12-17): (ped, 9, false, 0.0) on a clone with a phone out showed no difference.", "tested": true},
+  {"name": "_GET_PLAYER_MOBILE_PHONE_MODE", "hash": "0xee08aeb317290c94", "return_type": "int", "params": [{"type": "Ped", "name": "ped"}], "comment": "title+0x4C13B90 -> 0x4C1F0F0. The phone component's +0x90; 0 for a ped without one or not of kind 2. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194: 0 until the camera was first opened, 1 from then on (also after the phone was put away). Meaning not known.", "tested": true},
+  {"name": "_SET_PLAYER_MOBILE_PHONE_MODE", "hash": "0xfb2f78a04fc0c8ee", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "mode"}], "comment": "Static only, title+0x4C17990 -> 0x4C190C0. Writes the phone component's +0x90, clamped to 0..2. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage).", "tested": false},
+  {"name": "_GET_MOBILE_PHONE_MODEL_FOR_PED", "hash": "0xc9c4698b309482ae", "return_type": "Any", "params": [{"type": "Ped", "name": "ped"}], "comment": "title+0x4C18300 -> 0x4C18550. A 64-bit model hash, 0 for no ped. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194: 27ff07a669b198f4 for the player throughout, the phone away or out.", "tested": true},
+  {"name": "_GET_MOBILE_PHONE_ITEM_INTERACTION_FOR_STATE", "hash": "0x1dc671ca5dd91a31", "return_type": "Any", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "state"}], "comment": "Static only, title+0x4C18280 -> 0x4C18580. A 32-bit value (zero-extended), 0 for no ped. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage).", "tested": false},
+  {"name": "_CAN_PED_USE_MOBILE_PHONE", "hash": "0xc8fca87acd4a3fa2", "return_type": "bool", "params": [{"type": "Ped", "name": "ped"}], "comment": "title+0x4C12660 -> 0x4C22CC0. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194: true throughout on foot (in a car not tried).", "tested": true},
+  {"name": "_CAN_PED_USE_PHONE_CAMERA", "hash": "0xca39fc3f1ee623a8", "return_type": "bool", "params": [{"type": "Ped", "name": "ped"}], "comment": "title+0x4C126C0 -> 0x4C22C80. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194: true throughout on foot.", "tested": true},
+  {"name": "_CAN_PED_ENTER_MOBILE_PHONE_STATE", "hash": "0x6f1311684178a291", "return_type": "bool", "params": [{"type": "Ped", "name": "ped"}, {"type": "int", "name": "state"}, {"type": "bool", "name": "p2"}], "comment": "Static only, title+0x4C12590 -> 0x18D5A00. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage).", "tested": false},
+  {"name": "_EXIT_CELL_CAM_FOR_PED", "hash": "0x63f2cfdeda1dc8d3", "return_type": "void", "params": [{"type": "Ped", "name": "ped"}], "comment": "Static only, title+0x4C13070 -> 0x4C202B0. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage).", "tested": false},
+  {"name": "_GET_CELL_CAM_FILTER_INDEX", "hash": "0x19a0c5033bdc7ebe", "return_type": "int", "params": [{"type": "Ped", "name": "ped"}], "comment": "title+0x4C13170 -> 0x4C20210. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194: 0 throughout, also with the camera open (whether the filter was changed is not known).", "tested": true},
+  {"name": "_GET_CELL_CAM_LENS_INDEX", "hash": "0x94dee5e8b9daf941", "return_type": "int", "params": [{"type": "Ped", "name": "ped"}], "comment": "title+0x4C131D0 -> 0x4C201C0. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage). Live 194: 0 throughout, also with the camera open (whether the lens was changed is not known).", "tested": true},
+  {"name": "_GET_CELL_CAM_NUM_FILTERS", "hash": "0x82ed7fbc8826b3c3", "return_type": "int", "params": [{"type": "Ped", "name": "ped"}], "comment": "Static only, title+0x4C13230 -> 0x4C20170. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage).", "tested": false},
+  {"name": "_GET_CELL_CAM_NUM_LENSES", "hash": "0xed5232186b69fb6c", "return_type": "int", "params": [{"type": "Ped", "name": "ped"}], "comment": "Static only, title+0x4C13290 -> 0x4C20110. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage).", "tested": false},
+  {"name": "_GET_MOBILE_PHONE_FILTER_COUNT", "hash": "0x7adc4412c0653115", "return_type": "int", "params": [], "comment": "Static only, title+0x4C135A0, a jump to title+0x24BC760. Takes nothing. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage).", "tested": false}
+ ],
+ "MAP": [
+  {"name": "_SET_NEW_WAYPOINT_AT_COORD", "hash": "0x43d5f41aed047ff0", "return_type": "void", "params": [{"type": "float", "name": "x"}, {"type": "float", "name": "y"}, {"type": "float", "name": "z"}, {"type": "int", "name": "flags"}], "comment": "Static only, title+0x44C3730 -> 0x44EDDA0. Sets the player's map waypoint as a click on the pause map does: its blip, and a GPS route to it (the CGpsManager's slot 0, the player's route). x, y and z are three float slots, not a packed Vector3. What flags does is not known; 0 is what others pass (the word goes into the waypoint record, title+0x22E0350 at +24h; 1 and 0xFFFF changed nothing seen). SET_WAYPOINT_OFF takes it away. Live 2026-12-21 (sixm map.waypoint, flags 0): the pin shows on the map and the minimap at once, and the GPS line to it is drawn only while the player is in a vehicle, as for a destination set on the map by hand; on foot there is none. Name from NotHGM/gta6-hash-database (MIT; sources onlymoisties, openrage); layout and the GPS request from moooohung/pqpnavi (gtaVI/docs/gta6-natives.md), whose driving runs set it and follow the route it makes.", "tested": true}
+ ]
+}

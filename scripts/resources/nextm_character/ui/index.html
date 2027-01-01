@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- XEL framework (https://github.com/xel-framework/xel). Copyright (c) the XEL authors. LGPL-3.0-or-later: see LICENSE.
+     This page is NextM's: see CREDITS.txt beside it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character</title>
+<link rel="stylesheet" href="character.css">
+<script src="icons.js" defer></script>
+<script src="names.js" defer></script>
+<script src="look.js" defer></script>
+</head>
+<body>
+<!-- Filled in by look.js. No role="dialog" here: the platform turns the player's own menu keys off while one is shown. -->
+<main id="app" hidden>
+  <div id="stage"></div>
+  <nav id="tabs"></nav>
+  <section id="left"></section>
+  <div id="money"></div>
+  <section id="right" hidden></section>
+  <section id="bill">
+    <div class="total"><b id="cost"></b><span id="total"></span></div>
+    <button id="confirm" data-do="confirm"></button>
+    <button id="leave" data-do="leave" hidden></button>
+  </section>
+  <footer id="keys"></footer>
+</main>
+</body>
+</html>

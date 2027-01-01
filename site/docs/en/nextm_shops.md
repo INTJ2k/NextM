@@ -1,0 +1,149 @@
+# nextm_shops
+
+Shops that sell items, and dealerships that sell vehicles.
+
+## Places
+
+| Type | What players do there |
+|---|---|
+| `shop` | Buy items, several at once, in cash or by bank |
+| `dealership` | Buy vehicles. A car dealer on duty sells them there too: see [Sales by a car dealer](#sales-by-a-car-dealer) |
+
+| Setting | For | What it does |
+|---|---|---|
+| `stock` | `shop` | Which list of `Config.stock` it sells: `general` (without this setting), `hardware`, `clinic` or `guns` |
+| `category` | `dealership` | Sells only that category of `vehicles.luau`. Without it, all of them |
+| `garage` | `dealership` | The garage its vehicles are stored in. The menu of the place offers the garages there are |
+
+```text
+/place add shop harbour Harbour tools
+/place set 12 stock hardware
+```
+
+A bought vehicle is stored in the garage the place names. Without that setting, or if that garage is gone: in
+the nearest `garage` without a `job`. The buyer is told which. With no garage on the map, nothing is sold.
+With `dealership.handOver` and a `vehiclespawn` place with the dealership's name, it also stands there for them to drive away, when it can.
+
+A dealership can have two spots. Stand where a vehicle should appear, facing the way it should point, and type
+`/place add vehiclespawn dealer`: the spot goes to the nearest dealership. When the first is taken, the second is used;
+when both are, the vehicle waits in the garage.
+
+More on putting places down: [Places](/docs/core-places).
+
+## Sales by a car dealer
+
+Someone of the company of `dealership.society` (`cardealer`), on duty and from `dealership.sale.grade`, sells the vehicles
+of the dealership he stands at: through the place, or **Sell a vehicle** in his [job menu](/docs/core-jobmenu) (F5).
+After the vehicle, he chooses who it is for:
+
+- **For me**: he buys it himself at the list price of `vehicles.luau`, as any customer does at the counter.
+- **For** the person nearest him, within `dealership.sale.reach` metres, as the server sees where everyone stands. There
+  is no list. He chooses the price: a row of `dealership.sale.margins` (list price, +10%, +20%, +30%), another margin in
+  percent, or another price. It is never below the list price plus `minMargin`, nor above it plus `maxMargin`; anything
+  else is refused and he chooses again.
+
+The buyer then has a bill in front of them: the price, the vehicle, the seller and the company. They pay it in cash or by
+bank, or refuse it. No answer within `dealership.sale.wait` seconds is a no. The price is fixed once the bill is shown,
+and there is no paying later: the vehicle only exists once it is paid.
+
+When they pay, in one step the money leaves their account and the vehicle is theirs, stored in the dealership's garage
+and handed over as at the counter (`handOver`). Nothing is made if they refuse, can't pay, or if by then they walked off,
+the seller left, or went off duty.
+
+Who gets what, for a vehicle of list price **P** sold at price **S** (with the defaults: share 10%, seller 20%):
+
+| Who | Gets | Emperor, list $6,500, sold +20% at $7,800 |
+|---|---|---|
+| The buyer | Pays S | -$7,800 |
+| The maker | P, out of the game, as at the counter | $6,500 |
+| The company | S - P, the margin, plus `share` percent of P, as for a sale at the counter; less the seller's part | +$1,950 - $390 = +$1,560 |
+| The seller | `sellerShare` percent of what the company got, from its account to his bank | +$390 |
+
+The company never pays for a sale: the list price is the maker's, and the seller's part comes out of what the company has
+just got. Sold at the list price, the company gets its share and the seller his part of it.
+
+## Configuration
+
+`resources/nextm_shops/config.luau`. After a change: `restart nextm_shops`.
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| `locale` | string | `nil` | `nil`: the language of `nextm_core`. Or one of `Config.text` |
+| `reach` | number | `5` | Metres. Someone who walks further away is done |
+| `accounts` | list | `{ "cash", "bank" }` | How one may pay, in the order shown |
+| `maxCount` | number | `20` | Most of one item in one purchase |
+| `pause` | number | `1` | Seconds between two purchases |
+| `dealership.share` | number | `10` | Percent of each vehicle sale paid to a company. `0`: none |
+| `dealership.society` | string | `"cardealer"` | That company |
+| `dealership.handOver` | boolean | `true` | The vehicle stands there once it is paid, at a `vehiclespawn` place with the name of the dealership. `false`, no such place, or no room: it waits in the garage |
+| `dealership.sale.grade` | number | `0` | The lowest grade of the company that sells to others |
+| `dealership.sale.margins` | list | `{ 0, 10, 20, 30 }` | Percent above the list price: the rows of the price menu. Those out of bounds aren't shown |
+| `dealership.sale.minMargin` | number | `0` | Percent: the lowest price. Never below `0`, the list price |
+| `dealership.sale.maxMargin` | number | `100` | Percent: the highest price. `100`: twice the list price |
+| `dealership.sale.sellerShare` | number | `20` | Percent of what the company gets on a sale, for the seller. `0`: none |
+| `dealership.sale.reach` | number | `4` | Metres between the seller and the buyer |
+| `dealership.sale.wait` | number | `60` | Seconds the buyer has to answer |
+| `dealership.sale.pause` | number | `5` | Seconds between two bills of the same seller |
+| `Config.stock` | table | 4 lists | What each kind of shop sells (below) |
+| `Config.vehicles` | list | 8 categories | What dealerships sell (below) |
+| `Config.text` | table | | Every text players read, by language. The names of shops, of vehicle categories and of licences are there too |
+
+### Config.stock
+
+Lists of items, by name. Add one, and shops can use it:
+
+```lua
+Config.stock.bait = {
+	items = {
+		{ name = "fishingrod", price = 95, max = 1 },
+		{ name = "rope", price = 35 },
+	},
+}
+Config.text.en.stock.bait = "Bait and tackle"
+```
+
+Put this at the end of `config.luau`, after `Config.text`.
+
+| In an item | Type | What it does |
+|---|---|---|
+| `name` | string | An item of [`nextm_core`](/docs/core-config-items). One that doesn't exist isn't shown |
+| `price` | number | For one |
+| `max` | number | Most in one purchase, instead of `maxCount` |
+| `licence` | string | A licence the buyer needs, such as `"weapon"`. Can also be put next to `items`, for the whole shop |
+
+### Config.vehicles
+
+In `resources/nextm_shops/vehicles.luau`: a list of categories, each with an `id` and its `vehicles`.
+
+| In a vehicle | Type | What it does |
+|---|---|---|
+| `label` | string | What players read |
+| `model` | string | The 64-bit hash of the model, in hex |
+| `price` | number | |
+
+The name of a category for players is in `Config.text`, under `categories`. The hashes come from
+[Kerosene](https://github.com/ACDevkit/Kerosene)'s list (MIT licence).
+
+## Good to know
+
+- An item with `licence = "weapon"` is sold only to someone with that licence. The police give it with
+  [`/licence`](/docs/nextm_jobs#licence). With the default setup, pistols and rifles need it.
+- What people pay in shops goes to nobody. Only vehicle sales give a share to a company.
+- A car dealer's bill for a vehicle is this resource's own, not one of [`nextm_bills`](/docs/nextm_bills): it is paid on the spot
+  or not at all, and is not in `/bills`. A bill for anything else is still `/bill`.
+- There are no commands. **Sell a vehicle** is in the job menu of the car dealer.
+
+## For scripts
+
+Licences are the metadata `licences`, such as `{weapon = true}`:
+
+```lua
+NextM.registerCommand("shootingtest", { playersOnly = true }, function(ctx)
+	local licences = table.clone(ctx.player:getMeta("licences") or {})
+	licences.weapon = true
+	ctx.player:setMeta("licences", licences)
+end)
+```
+
+To sell something yourself: [`player:buy`](/docs/core-server-player#buy) and
+[`player:buyVehicle`](/docs/core-server-player#buyvehicle).

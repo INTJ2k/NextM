@@ -1,0 +1,10 @@
+# sixm's default chat: the chat box in the game (client.luau) and who hears
+# what (server.luau). Its words, in each player's language: locales/.
+# Change it, or replace it with your own resource.
+description = "Text chat: everyone, near, whispers, /me"
+version = "1.10"
+default_locale = "en"
+ui_page = "ui/index.html"
+files = ["ui/index.html", "ui/fonts.css", "ui/OFL-BarlowCondensed.txt", "ui/OFL-Inter.txt", "ui/menu.css", "ui/chat.css", "ui/chat.js"]
+server_scripts = ["server.luau"]
+client_scripts = ["client.luau"]

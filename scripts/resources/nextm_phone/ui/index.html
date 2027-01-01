@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NextM phone</title>
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+<div id="callkeys"></div>
+<div id="wrap">
+  <div id="phone">
+    <div id="screen">
+      <div id="status">
+        <span class="left"><span id="time" data-act="shade"></span><span id="bell" data-act="shade" hidden></span></span>
+        <span class="right" id="signal"></span>
+      </div>
+      <div id="home"></div>
+      <div id="dock"></div>
+      <div id="app"></div>
+      <div id="shade"><div class="shade-top"><b>Notifications</b><button class="btn small" data-act="clear">Clear</button></div><div id="shade-list"></div></div>
+      <div id="toasts"></div>
+      <div id="call"></div>
+      <div id="incoming"></div>
+      <div id="pill" data-act="callshow"></div>
+      <div id="bar" data-act="away"><i></i></div>
+    </div>
+    <div id="island"><i></i></div>
+  </div>
+  <div id="hints">
+    <div><kbd>U</kbd><span>Notifications</span></div>
+    <div><kbd>T</kbd><span id="fold">Unfold</span></div>
+    <div><kbd>Y</kbd><span>Home</span></div>
+    <div><kbd>&#8629;</kbd><span>Select</span></div>
+    <div><kbd class="wide">&larr;</kbd><span>Back</span></div>
+    <div><kbd class="wide">ESC</kbd><span>Close</span></div>
+  </div>
+</div>
+<script src="icons.js"></script>
+<script src="phone.js"></script>
+<script src="apps.js"></script>
+</body>
+</html>

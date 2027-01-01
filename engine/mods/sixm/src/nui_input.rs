@@ -1,0 +1,571 @@
+//! Input for captured NUI pages (see the helper's `capture.rs`): while a
+//! captured page has the focus, the game window's messages are recorded as
+//! they leave its queue (`game_input`'s message hook), and once a frame they
+//! go to the helper, which hands them to the page over DevTools.
+//! On Linux PengVIn's key and mouse callbacks record them instead
+//! ([`push`]), and the helper hands them to WebKitGTK as GDK events.
+
+#[path = "../../../crates/sixm-nui-host/src/input.rs"]
+#[allow(dead_code)]
+mod input;
+
+pub(crate) use input::InputEvent;
+#[cfg(target_os = "linux")]
+pub(crate) use input::MouseButton;
+use input::{CharJoin, Queue};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+const WM_KEYDOWN: u32 = 0x0100;
+const WM_SYSKEYDOWN: u32 = 0x0104;
+const WM_CHAR: u32 = 0x0102;
+const WM_SYSCHAR: u32 = 0x0106;
+
+/// Recording: a captured page holds the focus.
+static ARMED: AtomicBool = AtomicBool::new(false);
+
+/// A view and its generation: where input goes.
+type Target = Option<(String, u64)>;
+
+#[derive(Default)]
+struct Recorded {
+    queue: Queue,
+    chars: CharJoin,
+    /// The pointer last sent, in the frame's pixels.
+    pointer: Option<(i32, i32)>,
+    /// Where the last frame's input went.
+    target: Target,
+    /// When (Windows' tick, ms) the page took the focus: a key pressed
+    /// before then, whose message leaves the queue only now, was the game's.
+    /// The key that opened a menu is one: given to the page, it shut it.
+    since: Option<u32>,
+    /// A key press was dropped: its character goes too.
+    dropped: bool,
+    /// Ctrl and Shift, as the page's own keys left them.
+    held: (bool, bool),
+}
+
+impl Recorded {
+    /// `time`: when Windows posted the message (`MSG::time`).
+    fn record(&mut self, message: u32, w: usize, l: isize, origin: (i32, i32), time: u32) {
+        if matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN) {
+            self.dropped = self
+                .since
+                .is_some_and(|since| since.wrapping_sub(time) as i32 > 0);
+            if self.dropped {
+                return;
+            }
+        } else if matches!(message, WM_CHAR | WM_SYSCHAR) && std::mem::take(&mut self.dropped) {
+            return;
+        }
+        let event = match message {
+            WM_CHAR => self
+                .chars
+                .push(w as u16)
+                .map(|text| InputEvent::Char { text }),
+            WM_SYSCHAR => self
+                .chars
+                .push(w as u16)
+                .map(|text| InputEvent::SysChar { text }),
+            _ => input::from_message(message, w, l).map(|e| to_client(e, origin)),
+        };
+        if let Some(e) = event {
+            self.queue.push(e);
+        }
+    }
+
+    /// What was recorded for `target`. Recorded before it held the focus,
+    /// or for the page before it, it goes nowhere: a page that takes input
+    /// again starts with a [`Reset`](InputEvent::Reset), as what it was
+    /// handed before may have lost its releases meanwhile.
+    /// `now`: Windows' tick now.
+    fn take_for(&mut self, target: &Target, now: u32) -> Vec<InputEvent> {
+        let events = self.queue.take();
+        if self.target != *target {
+            self.target = target.clone();
+            self.pointer = None;
+            self.since = Some(now);
+            self.dropped = false;
+            self.held = (false, false);
+            return if target.is_some() {
+                vec![InputEvent::Reset]
+            } else {
+                Vec::new()
+            };
+        }
+        if target.is_none() { Vec::new() } else { events }
+    }
+
+    /// Whether Ctrl+Shift+F8 was pressed among `events`: it takes the focus
+    /// from a page that does not let go. A page in a window of its own has the
+    /// helper look for it; a captured one has no window that gets keys.
+    fn lets_go(&mut self, events: &[InputEvent]) -> bool {
+        for e in events {
+            // Queue overflow can discard a key release without changing pages.
+            if matches!(e, InputEvent::Reset) {
+                self.held = (false, false);
+                continue;
+            }
+            let InputEvent::Key { vk, down, .. } = *e else {
+                continue;
+            };
+            match vk {
+                // Either side's, or the one Windows gives for both.
+                0x11 | 0xA2 | 0xA3 => self.held.0 = down,
+                0x10 | 0xA0 | 0xA1 => self.held.1 = down,
+                0x77 if down && self.held == (true, true) => return true,
+                _ => {}
+            }
+        }
+        false
+    }
+}
+
+/// Whether the page asked for this: keys with the keyboard, the mouse with
+/// the pointer (`SetNuiFocus(keyboard, pointer)`). A reset goes either way.
+pub fn wanted(e: &InputEvent, keyboard: bool, pointer: bool) -> bool {
+    match e {
+        InputEvent::Key { .. } | InputEvent::Char { .. } | InputEvent::SysChar { .. } => keyboard,
+        InputEvent::Move { .. } | InputEvent::Button { .. } | InputEvent::Wheel { .. } => pointer,
+        InputEvent::Reset => true,
+    }
+}
+
+static RECORDED: Mutex<Option<Recorded>> = Mutex::new(None);
+
+fn with<R>(f: impl FnOnce(&mut Recorded) -> R) -> R {
+    let mut held = RECORDED.lock().unwrap_or_else(|e| e.into_inner());
+    f(held.get_or_insert_with(Recorded::default))
+}
+
+/// Whether input goes to a page: the helper captures pages, one has the
+/// focus with the keyboard or the pointer, and no FasterMP menu covers them.
+pub fn forwards(capture: bool, focus: Option<(bool, bool)>, suspended: bool) -> bool {
+    capture && !suspended && focus.is_some_and(|(keyboard, pointer)| keyboard || pointer)
+}
+
+/// Whether a page's focus keeps the game from its input, the camera's look
+/// included (mouse and right stick): a page holds the focus
+/// (`SetNuiFocus(keyboard, cursor)`, either on), it did not let the game keep
+/// the input (`SetNuiFocusKeepInput(true)`), and no FasterMP menu lies over
+/// the pages. As in FiveM, a page that keeps the input leaves the game all of
+/// it, look included: such scripts stop the camera themselves with
+/// `DisableControlAction(0, 1)` and `(0, 2)`. Once the focus goes, so does
+/// this: nothing is left to give back.
+pub fn holds_game(focus: Option<(bool, bool)>, keep_input: bool, suspended: bool) -> bool {
+    !suspended && !keep_input && focus.is_some_and(|(keyboard, cursor)| keyboard || cursor)
+}
+
+/// A wheel's point is on the screen: made the window's, whose client area
+/// begins at `origin` on the screen.
+pub fn to_client(e: InputEvent, origin: (i32, i32)) -> InputEvent {
+    match e {
+        InputEvent::Wheel { dx, dy, x, y } => InputEvent::Wheel {
+            dx,
+            dy,
+            x: x - origin.0,
+            y: y - origin.1,
+        },
+        other => other,
+    }
+}
+
+/// A point in the window's client pixels made one in the frame's, where the
+/// pages are drawn.
+pub fn in_frame(e: InputEvent, client: (i32, i32), frame: (u32, u32)) -> InputEvent {
+    let along = |at: i32, client: i32, frame: u32| {
+        if client > 0 {
+            (i64::from(at) * i64::from(frame) / i64::from(client)) as i32
+        } else {
+            at
+        }
+    };
+    let (x_of, y_of) = (
+        |x| along(x, client.0, frame.0),
+        |y| along(y, client.1, frame.1),
+    );
+    match e {
+        InputEvent::Button { button, down, x, y } => InputEvent::Button {
+            button,
+            down,
+            x: x_of(x),
+            y: y_of(y),
+        },
+        InputEvent::Wheel { dx, dy, x, y } => InputEvent::Wheel {
+            dx,
+            dy,
+            x: x_of(x),
+            y: y_of(y),
+        },
+        InputEvent::Move { x, y } => InputEvent::Move {
+            x: x_of(x),
+            y: y_of(y),
+        },
+        other => other,
+    }
+}
+
+/// Whether the message hook records now.
+pub fn armed() -> bool {
+    ARMED.load(Ordering::Acquire)
+}
+
+/// One thing the player did while a page takes input, from PengVIn's
+/// callbacks (Linux): points in the frame's pixels.
+#[cfg(target_os = "linux")]
+pub fn push(e: InputEvent) {
+    if armed() {
+        with(|r| r.queue.push(e));
+    }
+}
+
+/// The frame's size at the last flush, in pixels: where PengVIn's pointer
+/// is placed (Linux).
+#[cfg(target_os = "linux")]
+static FRAME: Mutex<(u32, u32)> = Mutex::new((0, 0));
+
+#[cfg(target_os = "linux")]
+pub fn frame() -> (u32, u32) {
+    *FRAME.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// One message leaving the game window's queue, while armed; `origin` is
+/// where its client area begins on the screen.
+/// `time` is when Windows posted it (`MSG::time`).
+pub fn record(message: u32, w: usize, l: isize, origin: (i32, i32), time: u32) {
+    with(|r| r.record(message, w, l, origin, time));
+}
+
+/// Windows' tick, the clock of `MSG::time`.
+fn tick() -> u32 {
+    #[cfg(windows)]
+    // SAFETY: no arguments, nothing kept.
+    return unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount() };
+    #[cfg(not(windows))]
+    0
+}
+
+/// Where the pointer is (in the frame's pixels), the window's client size
+/// and the frame's: what [`flush`] needs for the points it sends.
+pub type Placement = (Option<(i32, i32)>, (i32, i32), (u32, u32));
+
+/// Once a frame: arms or disarms recording for the page that has the focus,
+/// adds where the pointer is now, and sends what was recorded. `measure`
+/// says where the pointer and window are, and is called only while a page
+/// takes input. What the helper's pipe cannot take now waits for the next
+/// frame.
+pub fn flush(measure: impl FnOnce() -> Placement) {
+    let target = crate::nui::input_target();
+    let (pointer, client, frame) = if target.is_some() {
+        measure()
+    } else {
+        (None, (0, 0), (0, 0))
+    };
+    if target.is_some() {
+        crate::game_input::watch_messages();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if target.is_some() {
+            *FRAME.lock().unwrap_or_else(|e| e.into_inner()) = frame;
+        }
+        // What PengVIn typed goes after the keys that typed it.
+        let keyboard = target.as_ref().is_some_and(|t| t.2);
+        let text = crate::pengvin::nui_text(keyboard && armed());
+        if !text.is_empty() {
+            with(|r| r.queue.push(InputEvent::Char { text }));
+        }
+    }
+    ARMED.store(target.is_some(), Ordering::Release);
+    let key = target.as_ref().map(|t| (t.0.clone(), t.1));
+    let (recorded, events, lets_go) = with(|r| {
+        let recorded = r.take_for(&key, tick());
+        let Some((_, _, keyboard, wants_pointer)) = target else {
+            return (recorded, Vec::new(), false);
+        };
+        if r.lets_go(&recorded) {
+            return (Vec::new(), Vec::new(), true);
+        }
+        let mut events: Vec<_> = recorded
+            .iter()
+            .filter(|e| wanted(e, keyboard, wants_pointer))
+            .map(|e| in_frame(e.clone(), client, frame))
+            .collect();
+        if wants_pointer
+            && let Some((x, y)) = pointer
+            && r.pointer != pointer
+        {
+            r.pointer = pointer;
+            events.push(InputEvent::Move { x, y });
+        }
+        (recorded, events, false)
+    });
+    if lets_go {
+        crate::nui::release_focus();
+        return;
+    }
+    let Some((name, generation, _, _)) = target else {
+        return;
+    };
+    if !events.is_empty() && !crate::nui::send_input(&name, generation, &events) {
+        with(|r| {
+            r.queue.put_back(recorded);
+            r.pointer = None;
+        });
+    }
+}
+
+/// Whether FasterMP draws the pointer: a captured page with the focus wants one.
+pub fn pointer() -> bool {
+    armed() && crate::nui::input_target().is_some_and(|(_, _, _, pointer)| pointer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::input::MouseButton;
+    use super::*;
+
+    #[test]
+    fn nothing_is_measured_while_no_page_takes_input() {
+        flush(|| panic!("the window and pointer were read"));
+        assert!(!armed());
+    }
+
+    /// `SetNuiFocus(true, true)` stops the camera's look with the rest of the
+    /// game's input; `SetNuiFocusKeepInput(true)` leaves the game all of it,
+    /// look included, as in FiveM; letting go gives it all back.
+    #[test]
+    fn a_focused_page_keeps_look_from_the_game_unless_it_keeps_the_input() {
+        assert!(holds_game(Some((true, true)), false, false), "focus and cursor: look stopped");
+        assert!(holds_game(Some((true, false)), false, false), "focus without a cursor: typing only, still held");
+        assert!(holds_game(Some((false, true)), false, false), "a cursor alone holds the mouse");
+        assert!(!holds_game(Some((true, true)), true, false), "keep input: the game keeps look");
+        assert!(!holds_game(Some((true, true)), false, true), "NextM's own menu holds it instead");
+        assert!(!holds_game(None, false, false), "released: look is the game's again");
+        assert!(!holds_game(Some((false, false)), false, false), "SetNuiFocus(false, false)");
+    }
+
+    #[test]
+    fn input_goes_to_pages_only_while_captured_focused_and_not_suspended() {
+        assert!(forwards(true, Some((true, false)), false));
+        assert!(
+            forwards(true, Some((false, true)), false),
+            "a pointer alone is input too"
+        );
+        assert!(
+            !forwards(false, Some((true, true)), false),
+            "not captured: the page has its window"
+        );
+        assert!(!forwards(true, None, false));
+        assert!(!forwards(true, Some((false, false)), false));
+        assert!(
+            !forwards(true, Some((true, true)), true),
+            "suspended under a NextM menu"
+        );
+    }
+
+    #[test]
+    fn only_what_the_page_asked_for_goes() {
+        let key = InputEvent::Char { text: "a".into() };
+        let click = InputEvent::Button {
+            button: MouseButton::Left,
+            down: true,
+            x: 1,
+            y: 1,
+        };
+        let moved = InputEvent::Move { x: 1, y: 1 };
+        assert!(wanted(&key, true, false));
+        assert!(!wanted(&key, false, true), "a pointer alone takes no keys");
+        assert!(wanted(&click, false, true));
+        assert!(
+            !wanted(&click, true, false),
+            "the keyboard alone takes no clicks"
+        );
+        assert!(!wanted(&moved, true, false));
+    }
+
+    #[test]
+    fn a_character_typed_with_alt_is_kept_apart() {
+        let mut r = Recorded::default();
+        r.record(0x0102, 'a' as usize, 0, (0, 0), 0);
+        r.record(0x0106, 'b' as usize, 0, (0, 0), 0);
+        assert_eq!(
+            r.queue.take(),
+            vec![
+                InputEvent::Char { text: "a".into() },
+                InputEvent::SysChar { text: "b".into() }
+            ]
+        );
+    }
+
+    #[test]
+    fn a_stretch_of_recording_starts_with_a_reset() {
+        let a = Some(("a".to_owned(), 1));
+        let b = Some(("b".to_owned(), 1));
+        let key = || InputEvent::Char { text: "x".into() };
+        let mut r = Recorded::default();
+        r.queue.push(key());
+        assert_eq!(
+            r.take_for(&a, 0),
+            vec![InputEvent::Reset],
+            "what came before the page had the focus goes, and the page lets go"
+        );
+        r.queue.push(key());
+        assert_eq!(r.take_for(&a, 0), vec![key()]);
+        r.queue.push(key());
+        assert_eq!(
+            r.take_for(&b, 0),
+            vec![InputEvent::Reset],
+            "meant for the page before"
+        );
+        r.queue.push(key());
+        assert!(r.take_for(&None, 0).is_empty());
+        assert!(r.queue.take().is_empty());
+    }
+
+    #[test]
+    fn a_key_pressed_before_the_page_took_the_focus_is_not_given_to_it() {
+        let page = Some(("menu".to_owned(), 1));
+        let f8 = 0x77;
+        let mut r = Recorded::default();
+        assert_eq!(r.take_for(&page, 1000), vec![InputEvent::Reset]);
+        // The press that opened the menu, posted before 1000, leaves the queue only now.
+        r.record(WM_KEYDOWN, f8, 0, (0, 0), 990);
+        r.record(WM_KEYDOWN, 'A' as usize, 0, (0, 0), 995);
+        r.record(WM_CHAR, 'a' as usize, 0, (0, 0), 995);
+        assert!(
+            r.take_for(&page, 1010).is_empty(),
+            "neither key, nor the character of one"
+        );
+        // A press after the page had the focus is the player's, for the page.
+        r.record(WM_KEYDOWN, f8, 0, (0, 0), 1200);
+        assert!(matches!(
+            r.take_for(&page, 1210)[..],
+            [InputEvent::Key {
+                vk: 0x77,
+                down: true,
+                ..
+            }]
+        ));
+        // Windows' tick wraps after 49 days: a press just after the wrap is still later.
+        let mut r = Recorded::default();
+        r.take_for(&page, u32::MAX - 5);
+        r.record(WM_KEYDOWN, f8, 0, (0, 0), 3);
+        assert_eq!(r.take_for(&page, 10).len(), 1);
+    }
+
+    #[test]
+    fn ctrl_shift_f8_takes_the_focus_from_a_captured_page() {
+        const WM_KEYUP: u32 = 0x0101;
+        let (ctrl, shift, f8) = (0x11, 0x10, 0x77);
+        let page = Some(("stuck".to_owned(), 1));
+        let mut r = Recorded::default();
+        r.take_for(&page, 0);
+        let mut frame = |target: &Target, keys: &[(u32, usize)]| {
+            for (message, key) in keys {
+                r.record(*message, *key, 0, (0, 0), 1);
+            }
+            let events = r.take_for(target, 1);
+            r.lets_go(&events)
+        };
+        assert!(!frame(&page, &[(WM_KEYDOWN, f8), (WM_KEYUP, f8)]), "F8 is the page's");
+        assert!(!frame(&page, &[(WM_KEYDOWN, ctrl), (WM_KEYDOWN, f8), (WM_KEYUP, f8)]));
+        // Held since an earlier frame.
+        assert!(!frame(&page, &[(WM_KEYDOWN, shift)]));
+        assert!(frame(&page, &[(WM_KEYDOWN, f8)]));
+        assert!(!frame(&page, &[(WM_KEYUP, shift), (WM_KEYDOWN, f8)]), "Shift let go");
+        // What was held for one page is not held for the next.
+        assert!(!frame(&page, &[(WM_KEYDOWN, shift)]));
+        let next = Some(("next".to_owned(), 1));
+        assert!(!frame(&next, &[]));
+        assert!(!frame(&next, &[(WM_KEYDOWN, f8)]));
+    }
+
+    #[test]
+    fn a_queue_reset_releases_the_focus_shortcut_modifiers() {
+        let mut r = Recorded::default();
+        let page = Some(("editor".to_owned(), 1));
+        r.take_for(&page, 0);
+        for key in [0x11, 0x10] {
+            r.record(WM_KEYDOWN, key, 0, (0, 0), 1);
+        }
+        let held = r.take_for(&page, 1);
+        assert!(!r.lets_go(&held));
+        // Fill one batch and let F8 overflow it, losing the modifier releases.
+        for key in [0x11, 0x10] {
+            r.record(0x0101, key, 0, (0, 0), 2); // WM_KEYUP
+        }
+        for _ in 2..input::Queue::LIMIT {
+            r.record(WM_KEYDOWN, 0x41, 0, (0, 0), 2);
+        }
+        r.record(WM_KEYDOWN, 0x77, 0, (0, 0), 2);
+        let events = r.take_for(&page, 2);
+        assert!(matches!(events.first(), Some(InputEvent::Reset)));
+        assert!(!r.lets_go(&events), "F8 on its own belongs to the page");
+    }
+
+    #[test]
+    fn a_reset_goes_whatever_the_page_asked_for() {
+        assert!(wanted(&InputEvent::Reset, false, true));
+        assert!(wanted(&InputEvent::Reset, true, false));
+        assert_eq!(
+            in_frame(InputEvent::Reset, (100, 100), (200, 200)),
+            InputEvent::Reset
+        );
+    }
+
+    #[test]
+    fn wheel_points_are_made_client_relative() {
+        let wheel = InputEvent::Wheel {
+            dx: 0,
+            dy: 120,
+            x: 300,
+            y: 200,
+        };
+        assert_eq!(
+            to_client(wheel, (100, 50)),
+            InputEvent::Wheel {
+                dx: 0,
+                dy: 120,
+                x: 200,
+                y: 150
+            }
+        );
+        let key = InputEvent::Char { text: "a".into() };
+        assert_eq!(
+            to_client(key.clone(), (100, 50)),
+            key,
+            "only the wheel is on the screen"
+        );
+    }
+
+    #[test]
+    fn points_follow_the_frame_size() {
+        let press = InputEvent::Button {
+            button: MouseButton::Left,
+            down: true,
+            x: 640,
+            y: 360,
+        };
+        assert_eq!(
+            in_frame(press, (1280, 720), (2560, 1440)),
+            InputEvent::Button {
+                button: MouseButton::Left,
+                down: true,
+                x: 1280,
+                y: 720
+            }
+        );
+        let wheel = InputEvent::Wheel {
+            dx: 0,
+            dy: -120,
+            x: 10,
+            y: 10,
+        };
+        assert_eq!(
+            in_frame(wheel.clone(), (0, 0), (2560, 1440)),
+            wheel,
+            "no client size: as is"
+        );
+    }
+}

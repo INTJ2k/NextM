@@ -1,0 +1,72 @@
+# Your server. Host server in NextM changes the name, who can join, the port and the players.
+who = "friends"
+open_port = true
+bind = "0.0.0.0:30120"
+max_players = 32
+same_build = false
+min_build = 0
+old_builds = "warn"
+first_join = false
+welcome = "Welcome to NextM RP, {name}"
+name_filter = false
+anticheat = "log"
+
+time = "12:00"
+minute_ms = 2000
+weather = "cycle"
+ambient = true
+empty_world = true
+nameplates = true
+wanted = false
+max_wanted = 0
+cops = false
+compact_voice = true
+traffic = 0.25
+people = 0.3
+idle_heartbeat = true
+
+resources = "resources"
+key = "server.key"          # this server's identity: keep it, never share it
+update_resources = false
+
+# RP: no story on the map (its Jason & Lucia tab swapped the character), money/phone/shops are NextM RP's own.
+[empty_world_parts]
+hide_cash = true
+hide_map_icons = true
+hide_map_tabs = true
+hide_story_feeds = true
+block_weapon_wheel = false
+block_phone = true
+block_shops = true
+unlimited_stamina = false
+disable_focus = true
+unlock_doors = true
+
+[fluxer]
+required = false
+trust = []
+
+[console]
+cars = "admin"
+people = "admin"
+moves = "admin"
+code = "off"
+tests = "off"
+
+[admin_tag]
+enabled = true
+text = "Admin"
+color = "#ff3d8b"
+brackets = true
+bold = false
+
+[convars]
+
+[convars_players]
+
+[list]
+name = "NextM RP"
+description = "Roleplay: your character, jobs, money, police and EMS"
+tags = ["roleplay", "chill"]
+story = false
+site = ""

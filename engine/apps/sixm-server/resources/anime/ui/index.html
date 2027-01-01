@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NextM | Animations</title><link rel="stylesheet" href="anime.css"><script defer src="anime.js"></script>
+</head>
+<body>
+<!-- The words here are English fallbacks: the game sends the server's
+language (lang.luau) and data-t picks each one's key. -->
+<main id="viewer" aria-labelledby="title" hidden>
+<header>
+  <h1 id="title" data-t="title">Animations</h1>
+  <span class="count"><strong id="count">0</strong> <span data-t="count">animations</span></span>
+  <button id="close" type="button" class="quiet"><span data-t="close">Close</span> <kbd data-t="key_esc">Esc</kbd></button>
+</header>
+<div class="search"><label for="search" class="sr" data-t="search">Search</label><input id="search" type="search" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Search a name, group or hash" data-t-placeholder="search_hint"></div>
+<nav id="tabs" aria-label="Groups"></nav>
+<ul id="list" role="listbox" aria-label="Animations" tabindex="-1"></ul>
+
+<section class="detail" aria-label="Selected animation">
+  <div id="scenario-names">
+    <div class="name"><span class="label" data-t="name">Name</span><span id="s-name" class="value">-</span></div>
+    <div class="name"><span class="label" data-t="group">Group</span><span id="s-group" class="value">-</span></div>
+    <div class="name"><span class="label" data-t="hash">Hash</span><code id="s-hash">-</code></div>
+  </div>
+  <div id="clip-names" hidden>
+    <div class="name"><span class="label" data-t="dictionary">Dictionary</span><code id="dict">-</code></div>
+    <div class="name"><span class="label" data-t="clip">Clip</span><code id="clip">-</code></div>
+  </div>
+  <p id="status" role="status"><span class="dot"></span><span id="status-text"></span></p>
+  <div class="actions">
+    <button id="play" type="button" class="primary"><span data-t="play">Play</span> <kbd data-t="key_enter">Enter</kbd></button>
+    <button id="stop" type="button" data-t="stop">Stop</button>
+    <button id="fav" type="button" aria-pressed="false">Favourite</button>
+  </div>
+  <div id="scenario-options" class="options">
+    <label class="check"><input id="intro" type="checkbox" checked> <span data-t="intro">Play the intro</span></label>
+  </div>
+  <div id="clip-options" hidden>
+    <div class="options">
+      <div class="segmented" role="radiogroup">
+        <button type="button" role="radio" data-mode="loop" aria-checked="true" data-t="loop">Loop</button>
+        <button type="button" role="radio" data-mode="once" aria-checked="false" data-t="once">Once</button>
+      </div>
+      <label class="inline"><span data-t="duration">Duration</span> <input id="duration" type="text" inputmode="numeric" maxlength="6" placeholder="none" data-t-placeholder="duration_none"><span data-t="ms">ms</span></label>
+      <label class="check"><input id="cancel" type="checkbox"> <span data-t="stop_moving">Stop when moving</span></label>
+    </div>
+    <details class="prop"><summary data-t="prop">Prop in hand</summary>
+      <div class="pair">
+        <label><span data-t="prop_model">Model</span> <input id="prop-model" type="text" spellcheck="false" maxlength="18" placeholder="hex, e.g. 0x1a2b3c4d" data-t-placeholder="prop_model_hint"></label>
+        <label><span data-t="prop_bone">Bone</span> <input id="prop-bone" type="text" inputmode="numeric" maxlength="4" placeholder="0 - 4095"></label>
+      </div>
+    </details>
+  </div>
+  <div class="code"><code id="code"></code><button id="copy" type="button" data-t="copy">Copy code</button></div>
+  <p id="note" role="status"></p>
+</section>
+
+<section class="camera" aria-label="Camera">
+  <span class="label" data-t="camera">Camera</span>
+  <div class="buttons">
+    <button type="button" data-cam="left" data-t="cam_left">Turn left</button>
+    <button type="button" data-cam="front" data-t="cam_front">Front</button>
+    <button type="button" data-cam="side" data-t="cam_side">Side</button>
+    <button type="button" data-cam="back" data-t="cam_back">Back</button>
+    <button type="button" data-cam="right" data-t="cam_right">Turn right</button>
+    <button type="button" data-cam="in" data-t="cam_in">Closer</button>
+    <button type="button" data-cam="out" data-t="cam_out">Farther</button>
+  </div>
+</section>
+
+<details class="byname"><summary data-t="by_name">Play a clip by name</summary>
+  <form id="byname" class="pair" autocomplete="off">
+    <label><span data-t="dictionary">Dictionary</span> <input id="by-dict" type="text" spellcheck="false" maxlength="200"></label>
+    <label><span data-t="clip">Clip</span> <input id="by-clip" type="text" spellcheck="false" maxlength="200"></label>
+    <button type="submit" data-t="by_play">Play</button>
+  </form>
+</details>
+
+<footer><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> <span data-t="hint_choose">choose</span></span><span><kbd data-t="key_enter">Enter</kbd> <span data-t="hint_play">play</span></span><span><kbd>Q</kbd><kbd>E</kbd> <span data-t="hint_turn">turn</span></span><span><kbd data-t="key_esc">Esc</kbd> <span data-t="hint_close">close</span></span></footer>
+</main>
+</body></html>

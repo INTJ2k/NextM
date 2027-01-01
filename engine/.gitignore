@@ -1,0 +1,28 @@
+/target
+/dist
+node_modules/
+.vercel
+.env*
+*.key
+*.cert
+*.pem
+*.log
+/smoke/
+
+# Local server character-name registry (identity mapping)
+*.character-names.json
+*.character-names.tmp-*
+/release-out
+__pycache__/
+
+# A server's built client files (sixm-server resources.rs cache_key)
+resources/.cache/
+
+# Local runtime data and deployment files
+/apps/sixm-server/data/
+*.save
+*.elf
+*.pfx
+*.db-shm
+*.db-wal
+/.portwatch

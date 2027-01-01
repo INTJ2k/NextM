@@ -1,0 +1,51 @@
+[package]
+name = "sixm"
+description = "A larp mod: sixm, multiplayer for the free-roam world (phase 0: spawned characters that do as told)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+nui-release = []
+
+[dependencies]
+larp-mod-api.workspace = true
+larp-net = { path = "../../crates/larp-net" }
+mlua = { version = "0.12.3", features = ["luau", "serialize"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+png = "0.18"
+base64 = "0.22"
+flate2 = "1.1"
+# Voice chat: cpal (ALSA on Linux, WASAPI on Windows), opus codec, denoise.
+cpal = "=0.17.3"
+opus-pure = "=0.2.4"
+nnnoiseless = { version = "=0.5.2", default-features = false }
+sixm-egui = { version = "0.1.0", path = "../../crates/sixm-egui" }
+sixm-script = { version = "0.1.0", path = "../../crates/sixm-script" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_System_SystemInformation", "Win32_System_ProcessStatus", "Win32_System_Pipes", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_Foundation", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_DataExchange", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_XboxController", "Win32_Graphics_Gdi", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Security_WinTrust", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_System_Registry"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
+tempfile = "3.27.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+# PengVIn's native mod ABI (1.4), vendored from PengVIn's main.
+pengvin-mod = { path = "../../crates/pengvin-mod" }
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1", features = ["rt-multi-thread"] }
+larp-game.workspace = true
+
+[lints]
+workspace = true

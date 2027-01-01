@@ -1,0 +1,37 @@
+{
+ "version": 1,
+ "objects": [
+  {
+   "model": "flat_living",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": false,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_bath",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": false,
+   "frozen": true,
+   "distance": 60
+  }
+ ]
+}

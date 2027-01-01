@@ -1,0 +1,32 @@
+NextM
+Copyright (C) 2026-2027 AYMAN (github.com/INTJ2k)
+
+NextM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as
+published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+It comes without any warranty. The full text is in LICENSE.
+
+ADDITIONAL TERMS, under section 7 of the GNU General Public License, version 3
+
+They hold for AYMAN's own parts: the launcher, the server program and its panel, the hub, the site, the status page,
+the tools, the pictures drawn for NextM, and every file that says "Copyright (C) 2026-2027 AYMAN" at its top.
+
+1. Attribution (7b). Every copy and every work based on those parts keeps, unchanged and easy to find:
+   a. the copyright notices at the top of the source files and this file;
+   b. the credit "NextM by AYMAN (github.com/INTJ2k)" in its README or on its download page, and in the launcher.
+2. Origin (7c). Nobody may present those parts, or a work based on them, as entirely their own. A changed version says
+   clearly that it was changed, and by whom.
+3. Names (7d, 7e). A changed version goes by another name and another mark. "NextM" and "AYMAN" may be used to give
+   credit, not to suggest that AYMAN made or approved the changed version.
+
+Translating the code to another language, renaming things in it, or rewriting it from this source, by whatever means,
+gives a work based on it: the same terms hold.
+
+WORK OF OTHERS in here keeps its own licence and its own credit. The terms above take nothing from it and add nothing to it:
+
+- engine/: FasterMP build 213 (GPL-3.0-or-later). What NextM changed is in engine/NOTICE.md and engine/CHANGED-FILES.md.
+- scripts/: built on the XEL framework (LGPL-3.0-or-later), with parts of LeonidaMP. See scripts/NOTICE.md.
+- Item pictures in scripts/resources/nextm_core/ui/items: SwisserDev (CC0).
+- Icons: Phosphor Icons and Tabler Icons (MIT). See scripts/resources/nextm_core/ui/icons-license.txt.
+- Fonts: Barlow, Barlow Condensed and Noto Sans Arabic (SIL Open Font License). See the OFL files beside them.
+
+Not connected to Rockstar Games or Take-Two Interactive. No file and no picture of the game is in here.

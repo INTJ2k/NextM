@@ -1,0 +1,54 @@
+[package]
+name = "larp-net"
+description = "sixm's networking: QUIC (quinn) between the game's clients and sixm-server; identities are local Ed25519 keys."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Only checkouts with the console bridge sources can compile this integration test.
+ps5-bridge-tests = []
+
+[[test]]
+name = "ps5_sync"
+required-features = ["ps5-bridge-tests"]
+
+[dependencies]
+# A map part's files, packed: the pure Rust backend (every platform), as in the mod.
+flate2 = "1.1"
+quinn = { version = "0.11.9", default-features = false, features = ["runtime-tokio", "rustls-ring", "log"] }
+# Only to name the round-trip times a congestion control is told (`line`).
+quinn-proto = { version = "0.11.19", default-features = false }
+rustls = { version = "0.23.31", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "crypto"] }
+ring = "0.17.14"
+# Checks that a host has the certificate it signs in with (`meet`).
+rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
+tokio = { version = "1.47", features = ["rt-multi-thread", "net", "time", "sync", "macros", "io-util"] }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
+bytes = "1"
+# The server list's HTTP (heartbeats, the list): blocking, rustls with ring.
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
+thiserror.workspace = true
+tempfile = "3.27"
+
+[target.'cfg(windows)'.dependencies]
+# Keeps our port out of programs we start (`socket`); Quinn uses it already.
+socket2 = { version = "0.6", features = ["all"] }
+
+[target.'cfg(unix)'.dependencies]
+# Descriptors passed to and from the link program (`link`).
+libc = "0.2"
+# The link's proxy password, as `Proxy-Authorization: Basic` carries it (`link`).
+base64 = "0.22"
+
+[dev-dependencies]
+opus-pure = "=0.2.4"
+# `areaload` reads which pictures a compact part names.
+base64 = "0.22"
+
+[lints]
+workspace = true

@@ -1,0 +1,9 @@
+# Menus and dialogs any resource in the game can open (client.luau, ui/):
+# context menus, list menus, forms and confirm boxes. FiveM resources' ox_lib
+# menus and dialogs (lib.showContext, lib.showMenu, lib.inputDialog,
+# lib.alertDialog) are drawn here.
+description = "Menus and dialogs for other resources (ox_lib's context and list menus, input and alert dialogs)"
+version = "1.1"
+client_scripts = ["client.luau"]
+ui_page = "ui/index.html"
+files = ["ui/index.html", "ui/dialogs.css", "ui/dialogs.js"]

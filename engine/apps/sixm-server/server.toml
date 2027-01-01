@@ -1,0 +1,208 @@
+# sixm server settings. A command-line flag of the same name wins over
+# what is here (`sixm-server --help` lists them). HOSTING.md explains it all.
+
+# Who can join:
+#   "home"      you, and people in your home
+#   "friends"   private: people you send the invite code to (type `invite`);
+#               not on the public server list. "private" means the same
+#   "everyone"  anyone: it is on the public server list
+# None of them needs a tunnel or router settings. Typing `who friends` in the running server
+# changes it at once, and here.
+who = "home"
+# false: don't ask the router to open the port (UPnP). Players are still led
+# to you (HOSTING.md, part 3).
+open_port = true
+
+# The UDP port it listens on.
+bind = "0.0.0.0:30120"
+max_players = 32
+# Everyone plays on this server's own FasterMP build: a game on another build,
+# newer or older, changes to this one by itself and joins again. false, or
+# choosing a min_build below, lets other builds in.
+# same_build = true
+# The oldest build welcome instead (0: no build check at all), and what an
+# older one gets: "warn" privately, or "refuse" before joining. old_builds
+# says nothing while same_build is on.
+# min_build = 0
+old_builds = "warn"
+# Opt in to unique, saved character names across Free Roam and Story.
+# Back up the .character-names.json registry beside the server key.
+first_join = false
+# A welcome in the chat, read only by the player who joins. {name} is their name.
+welcome = ""
+# Your own blocked names: one word a line in names.txt beside this file, then true.
+name_filter = false
+# Server-side god mode detection: false/"off" (default), "log" (log ev=anticheat lines
+# for triggers and near-misses without kicking), or true/"kick" (kick + announce).
+# Custom resources using client `ped.set({invincible = true})` or combat `health.set`
+# should pair them with server-side `anticheat.exempt` / `anticheat.note_heal`.
+anticheat = false
+
+# The world, the same for everyone in it.
+time = "12:00"     # the time of day at the start, HH:MM
+minute_ms = 2000   # real milliseconds a game minute; 0 stops the clock
+weather = ""       # "" or "cycle": one changing weather for everyone; "none": each player's own; or a fixed one: sunny clear clouds overcast fog drizzle rain thunder hurricane
+ambient = true     # the game's people and traffic
+# Skip bundled defaults and use Free Roam with the game's map icons hidden.
+# SIXM_EMPTY_WORLD can override this setting for one process.
+# [empty_world_parts] below turns single parts of it off.
+empty_world = false
+nameplates = true  # players' names, health and armour over their heads; false hides them in every game that can
+wanted = true      # free roam: wanted levels and police (never during races); false: no police, as before
+max_wanted = 6     # free roam: highest wanted level (0 to 6) when wanted is true
+cops = true        # free roam: the game's police cars and officers on the streets; false: no new ones (for servers with player police)
+# blocked_peds = ["397adc12ac14eee3"] # ped models every updated game hides; they stay at their posts, unseen. 16 hex digits, at most 32
+compact_voice = true # voice: Opus alone to games that agree (about a quarter of the bytes); false: every frame whole, as before
+explosions = false # true: players' grenade and launcher blasts shown to the others near (not yet confirmed harmless in the game); false: each sees only their own
+# explosion_kinds = [0, 1, 2, 53] # the game's explosion kinds shown (default: grenade, sticky bomb, molotov, flash grenade)
+script_explosions = false # true: blasts that scripts make (FiveM's AddExplosion, explosion.add) shown to the players near, without damage; false: only in the game that made it
+traffic = 0.6      # free roam: 0 stops new traffic, 1 is normal
+people = 1.0       # free roam: 0 stops new pedestrians, 1 is normal
+map_marks_per_resource = 100 # map.marks: how many of the 500 marks on the map one resource may have (1 to 500)
+
+# Upload saving. A player standing still is sent 4-5 times a second instead of
+# 20; anything that changes goes at once. Standing about or sitting in a car:
+# every other pose. false: every update, as before.
+idle_heartbeat = true
+
+# The folder of resources: what makes this server's game (chat is one).
+resources = "resources"
+# FasterMP public game mode: jobs, wallet, garage and levels. Off by default.
+# optional = ["online"]
+# A newer build updates the default resources it ships, except files you
+# changed (their new versions go to resources/.new/). false: only add missing files.
+# update_resources = false
+
+# This server's identity: the list knows it by this key, and players' games
+# check its certificate (kept beside it). Keep both files; don't share them.
+key = "sixm-server.key"
+
+# Admins (who may run restricted commands, such as /say) are in admins.txt:
+# type `admin add <player>` into the server while they are in.
+
+# Hide the game's own cash and bank on the HUD and map on any server, for an
+# economy of your own (empty worlds have the hide_cash part below).
+# hide_cash = true
+# The game's own people's punches hurt players in free roam. Off, they do nothing.
+# npc_punches = true
+# Switch off the game's own ATMs, empty world or not, so your scripts run the
+# bank with your own money (client scripts find an ATM with atm.near).
+# block_atms = true
+# Adults only: let your scripts bare players and use the game's nude pieces.
+# Never for a player who turned Hide nudity on.
+# adult_content = true
+
+# Street life shared between nearby games (people on foot and NPC drivers).
+# One game supplies each street; the others show its people and cars.
+# street_drivers = 40        # the most NPC drivers one game shares (0 to 120)
+# street_people = 90         # the most NPCs in all, drivers included (1 to 200)
+# street_share_radius = 200  # people on foot shared within this (m) of its player (50 to 400)
+# street_copy_radius = 200   # another game's people on foot shown within this (m) (50 to 400)
+# street_trim = true         # the supplying game makes no more than it can share
+
+# Copy playback switches (games that don't know them stay as before).
+# A car left behind by its owner's hitch drives up to them instead of being
+# put in place; on unless set to false:
+# car_catch_up = false
+# A trial, off unless set: an on-foot player eases between the two playback
+# clocks when their body poses start or stop (crossing 40, 60 or 150 m).
+# foot_clock_blend = true
+
+# A car's engine stops while its tank is empty and stays off until it has
+# fuel again (games that don't know it let it run, as before):
+# fuel_empty_stops_engine = true
+
+# Optional shared traffic and walkers in zone 0. Supply checked road and
+# sidewalk positions first (see docs/hosting/admin.md, Shared street life).
+# [server_population]
+# enabled = true
+# seed_file = "world_spots_seed.json"
+# traffic_per_area = 2
+# peds_per_area = 2
+
+# With empty_world: each part is on unless set to false here.
+# [empty_world_parts]
+# hide_cash = true          # the game's cash, bank and BuckMe on the HUD and map
+# hide_map_icons = true     # the game's map icons and blips
+# hide_map_tabs = true      # the map's Jason & Lucia, Brief and Progress tabs
+# hide_story_feeds = true   # story notification feeds
+# block_weapon_wheel = true
+# block_phone = true
+# block_shops = true        # the game's own shop scripts
+# unlimited_stamina = true  # resources can still set a stamina drain
+# disable_focus = true      # the player's focus ability
+# unlock_doors = true       # doors default to unlocked
+# block_atms = true         # the game's own ATMs
+# block_rentals = true      # the game's scooter rentals (they spend the game's cash)
+# block_car_storage = true  # the stock items in car trunks (the lid still opens)
+# block_lockon = true       # the game's lock-on interactions with people (talk, threaten, rob)
+# block_world_systems = true # the game's other world systems (shops, collectibles, fence...)
+# block_personal_vehicles = true # the game's personal vehicles (world system PlayerVehicles)
+
+[fluxer]
+# Fluxer sign-in (HOSTING.md, "Fluxer sign-in"). Players sign in from the game; the
+# server list signs their passes, and this server checks them. No secret is needed here.
+required = false   # true: only players signed in with Fluxer get in
+trust = []         # other signers' keys (hex) whose passes are taken, besides the list's
+
+[console]
+# Who may use each family of the F9 console's tools: "all" (as before), "admin"
+# (the keys in admins.txt) or "off". The server refuses closed share/drop itself.
+cars = "all"     # car, share, directcars, drop
+people = "all"   # spawn, clone, walker, find, walk, stop, obey, health, del
+moves = "all"    # FasterMP's own tp, spawnpoint
+code = "all"     # eval, execute, nui press
+tests = "all"    # loopback, fakelook, marker, notice
+
+[admin_tag]
+# What admins show before their name in chat and on their nameplate, as
+# "[Admin] Ann: hi". On by default: every player sees who is an admin. Each
+# admin can change their own with /tag in chat; this is where it starts.
+enabled = true     # false: no tags, admins unmarked
+text = "Admin"     # up to 16 characters, e.g. "Dev"
+color = "red"      # red, orange, yellow, green, blue, purple, pink, white, grey or "#rrggbb"
+brackets = true    # false: Admin instead of [Admin]
+bold = false
+
+[sync]
+# How far (m) players are sent each other and shared cars and people (50 to 2000).
+# Games draw others up to 450 m; shorter saves upload where many stand together.
+# distance = 400
+# Tell a game only of the street cars and people near it (players' and scripts'
+# own cars are always told to everyone in the zone): a number, from that many
+# players on; true, always; false, never.
+# street_scope = true
+
+[convars]
+# Settings your FiveM-style resources read on the server with GetConvar,
+# GetConvarInt, GetConvarFloat and GetConvarBool, and your .luau server
+# scripts with convar.get. A value is text, a number or true/false. These
+# never leave the server: a player's game gets the script's default for
+# them. Passwords, keys and database addresses belong here.
+# mysql_connection_string = "mysql://user:password@localhost/db"
+# sv_webhook = "https://example.invalid/hook"
+
+[convars_players]
+# Settings a player's game may read too. Every one is sent to every player and
+# a player can read it, so put nothing private here. A name starting with sv_
+# is refused here, and so is a name that is also in [convars].
+# shop_name = "Corner Store"
+
+[list]
+# How it looks on the server list and under F8.
+name = "my sixm server"
+description = ""
+tags = []          # e.g. ["eu", "chill"]
+# A picture for F8 instead of the initials (the list site doesn't
+# draw it yet): a square PNG in this
+# folder, 128x128 recommended, at most 256x256 and 16 KiB
+# (docs/hosting/server-toml.md, "Server icon").
+# icon = "icon.png"
+# true: listed twice, "(free roam)" and "(story mode)", each with its own
+# player count. Needs the chat resource, which keeps the two apart.
+story = false
+# Only with a tunnel (which few need: HOSTING.md, part 3): its address, such
+# as "something.playit.gg:12345".
+# public = ""
+# Another list than the public one.
+# site = "https://sixm-servers.vercel.app"

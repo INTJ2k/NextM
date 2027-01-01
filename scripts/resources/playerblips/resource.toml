@@ -1,0 +1,4 @@
+autostart = false
+description = "Nearby player markers on your radar and map; toggle with /blips"
+version = "1.0"
+client_scripts = ["client.luau"]

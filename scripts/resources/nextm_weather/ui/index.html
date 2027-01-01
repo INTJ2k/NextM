@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NextM weather</title>
+<link rel="stylesheet" href="weather.css">
+</head>
+<body>
+<!-- Filled in by weather.js. -->
+<main id="card" hidden>
+  <div id="sky" aria-hidden="true">
+    <div id="stars"></div>
+    <i id="sun"></i><i id="moon"></i>
+    <div id="clouds"><i></i><i></i><i></i><i></i></div>
+    <div id="mist"></div>
+    <div id="drops"></div>
+    <div id="flash"></div>
+    <svg id="town" viewBox="0 0 560 60" preserveAspectRatio="none"><path d="M0 60V44h26V30h22v14h18V20h30v24h14V34h26v26h12V12h8V6h6v6h10v48h16V28h34v16h20V22h24v22h12V36h30v24h10V16h28v28h16V8h7V2h5v6h12v52h14V32h32v12h16V24h26v20h20V38h26v22z"/></svg>
+  </div>
+  <header><h1>Weather &amp; Time</h1><button id="shut" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="now"><b id="clock"></b><span id="kind"></span></div>
+  <input id="time" type="range" min="480" max="1919" step="1" aria-label="Time">
+  <div class="marks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+  <div id="kinds" role="group" aria-label="Weather"></div>
+  <div id="switches"></div>
+  <footer><p id="note" role="status"></p><button class="btn plain" data-act="change">Change</button><button class="btn" data-act="save">Save</button></footer>
+</main>
+<script src="weather.js"></script>
+</body>
+</html>

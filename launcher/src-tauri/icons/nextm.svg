@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- cube faces: light from the top left -->
+    <linearGradient id="top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e6e6ec"/>
+    </linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d4d4dc"/>
+      <stop offset="1" stop-color="#9c9ca8"/>
+    </linearGradient>
+    <linearGradient id="right" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f1f1f5"/>
+      <stop offset="1" stop-color="#b9b9c4"/>
+    </linearGradient>
+    <linearGradient id="pink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8cc0"/>
+      <stop offset="0.45" stop-color="#ff3d8b"/>
+      <stop offset="1" stop-color="#c3105f"/>
+    </linearGradient>
+    <linearGradient id="streak" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff3d8b"/>
+      <stop offset="1" stop-color="#ff3d8b" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="22" result="b"/>
+      <feFlood flood-color="#ff3d8b" flood-opacity="0.85"/>
+      <feComposite in2="b" operator="in" result="g"/>
+      <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="18"/>
+      <feOffset dy="18" result="s"/>
+      <feFlood flood-color="#000000" flood-opacity="0.55"/>
+      <feComposite in2="s" operator="in" result="d"/>
+      <feMerge><feMergeNode in="d"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- the cube -->
+  <g filter="url(#drop)">
+    <polygon points="512,112 848,306 512,500 176,306" fill="url(#top)"/>
+    <polygon points="176,306 512,500 512,888 176,694" fill="url(#left)"/>
+    <polygon points="512,500 848,306 848,694 512,888" fill="url(#right)"/>
+    <!-- bright edges -->
+    <polyline points="176,306 512,500 848,306" fill="none" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" opacity="0.9"/>
+    <line x1="512" y1="500" x2="512" y2="888" stroke="#ffffff" stroke-width="5" opacity="0.6"/>
+    <polygon points="512,112 848,306 848,694 512,888 176,694 176,306" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.5"/>
+  </g>
+
+  <!-- the N cut into the cube: cube edges run into it -->
+  <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#1c1c22"/>
+    <stop offset="1" stop-color="#050507"/>
+  </linearGradient>
+  <g stroke="#0b0b0d" stroke-linecap="round">
+    <line x1="176" y1="306" x2="380" y2="424" stroke-width="22"/>
+    <line x1="512" y1="888" x2="512" y2="700" stroke-width="18"/>
+  </g>
+  <text x="512" y="690" font-family="Barlow Condensed" font-weight="800" font-style="italic" font-size="520" text-anchor="middle" fill="url(#ink)">N</text>
+  <!-- a thin light line on the N's top edge, so it reads as cut in -->
+  <text x="512" y="690" font-family="Barlow Condensed" font-weight="800" font-style="italic" font-size="520" text-anchor="middle" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="3">N</text>
+</svg>

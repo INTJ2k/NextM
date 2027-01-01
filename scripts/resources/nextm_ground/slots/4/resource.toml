@@ -1,0 +1,6 @@
+# Carries the map file beside it to the games. Started and stopped by nextm_ground: never by hand.
+description = "NextM ground: what lies there, part 4"
+version = "1.1.2"
+autostart = false
+server_scripts = ["here.luau"]
+maps = ["maps/pile.map.json"]

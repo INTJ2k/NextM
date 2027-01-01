@@ -1,0 +1,32 @@
+[Unit]
+Description=NextM website (this machine only, behind Caddy)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=nextm-site
+StateDirectoryMode=0700
+UMask=0077
+WorkingDirectory=/opt/nextm-site/app
+Environment=NODE_ENV=production NEXTM_SITE_PORT=5200 NEXTM_SITE_PROXY=1 NEXTM_SITE_DIR=/var/lib/nextm-site NEXTM_SITE_URL=https://nextm.example.com NEXTM_SITE_FILES=/opt/nextm-site/files
+ExecStart=/opt/nextm-site/node/bin/node --no-warnings server.mjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=700M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+# Clips /anime lists besides the scenarios: category|dictionary|clip, a line
+# each, played with anim.play(dictionary, clip). Lines starting with # are
+# notes.
+#
+# Only clips seen playing in this game are listed. Add your own as you find
+# them (try one with /anime <dictionary> <clip> first), then restart the
+# resource.
+Phone|ambient@iteminteraction@cellphone@lh@portrait@hud|texting_portrait

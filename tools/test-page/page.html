@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تجربة NextM</title>
+<style>
+@font-face { font-family: Noto; font-weight: 400; src: url(/*FONT-400*/) format('truetype'); }
+@font-face { font-family: Noto; font-weight: 700; src: url(/*FONT-700*/) format('truetype'); }
+@font-face { font-family: BarlowC; src: url(/*FONT-HEAD*/) format('truetype'); }
+:root { --bg: #0b0b0d; --panel: #121216; --line: rgba(255,255,255,.1); --ink: #f4f4f6; --mute: #b0b0b8; --pink: #ff3d8b; --on-pink: #16040b; --ok: #36d97f; --bad: #ff8a98; --warn: #ffbf3c; }
+* { box-sizing: border-box; }
+html { scroll-padding-top: 150px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.7 Noto, 'Segoe UI', sans-serif; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top { display: flex; align-items: center; gap: 24px; padding: 14px 0 10px; }
+.brand { display: flex; align-items: center; gap: 10px; font: 30px/1 BarlowC; } .brand img { height: 38px; display: block; }
+.score { margin-inline-start: auto; display: flex; gap: 22px; color: var(--mute); }
+.score b { font: 26px/1 BarlowC, Noto; color: var(--ink); margin-inline-end: 6px; }
+.score .good b { color: var(--ok); } .score .wrong b { color: var(--bad); }
+.bar { height: 4px; background: var(--line); display: flex; }
+.bar i { display: block; height: 100%; background: var(--ok); transition: width .2s; } .bar i + i { background: var(--bad); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+.tools button { background: none; border: 1px solid var(--line); padding: 5px 14px; color: var(--mute); }
+.tools button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #101012; }
+.tools .send { margin-inline-start: auto; background: var(--pink); border-color: var(--pink); color: var(--on-pink); font-weight: 700; }
+.main { display: grid; grid-template-columns: 210px 1fr; gap: 44px; padding-block: 28px 90px; }
+nav { position: sticky; top: 150px; align-self: start; max-height: calc(100vh - 170px); overflow: auto; scrollbar-width: thin; scrollbar-color: #2b2b33 transparent; }
+nav a { display: flex; justify-content: space-between; gap: 10px; padding: 5px 10px; color: var(--mute); text-decoration: none; }
+nav a:hover { color: var(--ink); background: var(--panel); }
+nav a span { font: 17px/1.6 BarlowC, Noto; direction: ltr; } nav a.full span { color: var(--ok); }
+h1 { font-size: 30px; line-height: 1.3; margin: 0 0 8px; } h2 { font-size: 23px; margin: 0; }
+.lead, .about { color: var(--mute); margin: 0 0 14px; max-width: 68ch; }
+section { margin-bottom: 46px; }
+.steps { margin: 0 0 20px; padding-inline-start: 22px; max-width: 72ch; }
+.item { border-top: 1px solid var(--line); padding: 14px 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; align-items: start; }
+.item h3 { margin: 0; font-size: 17px; }
+.item p { margin: 0; color: var(--mute); max-width: 66ch; } .item p.end { color: var(--ink); }
+.who { font-size: 13px; font-weight: 400; color: var(--mute); border: 1px solid var(--line); padding: 1px 8px; margin-inline-start: 8px; white-space: nowrap; }
+.who.f { color: var(--pink); border-color: var(--pink); } .who.a { color: var(--warn); border-color: var(--warn); }
+.cmd { direction: ltr; unicode-bidi: isolate; display: inline-block; background: #1d1d23; color: var(--ink); border: 0; padding: 0 8px; font: 15px/1.6 Consolas, Noto, monospace; }
+button.cmd:hover { background: #2b2b33; }
+.marks { display: flex; gap: 6px; }
+.marks button { background: none; border: 1px solid var(--line); padding: 4px 14px; color: var(--mute); }
+.item[data-is=ok] .ok { background: var(--ok); border-color: var(--ok); color: #04170c; }
+.item[data-is=bad] .no { background: var(--bad); border-color: var(--bad); color: #24060b; }
+.item textarea { display: none; grid-column: 1 / -1; width: 100%; min-height: 62px; background: var(--panel); border: 1px solid var(--line); padding: 8px 12px; resize: vertical; }
+.item[data-is=bad] textarea { display: block; }
+.places { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 24px; }
+.places label { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.places input { accent-color: var(--pink); width: 17px; height: 17px; }
+[hidden] { display: none !important; }
+#told { position: fixed; inset-inline: 0; bottom: 24px; margin: auto; width: max-content; max-width: 90vw; background: var(--ink); color: #101012; padding: 8px 20px; opacity: 0; pointer-events: none; transition: opacity .15s; } #told.on { opacity: 1; }
+@media (max-width: 860px) {
+  .wrap { padding: 0 16px; } .main { grid-template-columns: 1fr; padding-top: 18px; } nav { display: none; } .item { grid-template-columns: 1fr; }
+  .top { gap: 12px; } .brand { font-size: 23px; gap: 6px; } .brand img { height: 28px; } .score { gap: 12px; font-size: 14px; } .score b { font-size: 21px; margin-inline-end: 4px; } .tools .send { margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><span class="brand" dir="ltr"><img alt="" src="/*LOGO*/">NextM</span><div class="score"><span><b id="left"></b>باقي</span><span class="good"><b id="good"></b>تمام</span><span class="wrong"><b id="wrong"></b>خربان</span></div></div>
+  <div class="bar"><i id="barGood"></i><i id="barBad"></i></div>
+  <div class="tools" id="tools"></div>
+</div></header>
+<div class="wrap main"><nav id="nav"></nav><main id="main"></main></div>
+<div id="told" role="status"></div>
+<script>
+/*DATA*/
+const KEY = 'nextm.test.1', WHO = { s: 'لحالك', f: 'مع خويك', a: 'إدارة' };
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const byId = (id) => document.getElementById(id);
+let saved = { marks: {}, notes: {}, places: {} };
+try { saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { tell('المتصفح ما يحفظ. انسخ المشاكل قبل تسكر الصفحة'); } };
+let timer; const tell = (text) => { byId('told').textContent = text; byId('told').classList.add('on'); clearTimeout(timer); timer = setTimeout(() => byId('told').classList.remove('on'), 2200); };
+async function copy(text, said) {
+  try { await navigator.clipboard.writeText(text); } catch { const t = el('textarea', { value: text }); document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+  tell(said);
+}
+const rich = (text) => text.split('`').map((part, i) => !(i % 2) ? part : part.startsWith('/')
+  ? el('button', { className: 'cmd', type: 'button', title: 'انسخ', dir: 'ltr', textContent: part, onclick: () => copy(part, 'انتسخ') }) : el('span', { className: 'cmd', textContent: part }));
+const all = [], parts = [];
+
+const FILTERS = [['all', 'الكل', () => true], ['left', 'الباقي', (i) => !saved.marks[i.id]], ['bad', 'الخربان', (i) => saved.marks[i.id] === 'bad'], ['s', 'لحالي', (i) => i.who === 's'], ['f', 'مع خويي', (i) => i.who === 'f'], ['a', 'الإدارة', (i) => i.who === 'a']];
+let filter = 'all';
+function sift() {
+  const test = FILTERS.find((f) => f[0] === filter)[2];
+  for (const i of all) i.el.hidden = !test(i);
+  for (const p of parts) p.el.hidden = p.items.every((i) => i.el.hidden);
+  byId('start').hidden = filter !== 'all'; byId('nothing').hidden = parts.some((p) => !p.el.hidden);
+  for (const b of byId('tools').querySelectorAll('[data-f]')) b.setAttribute('aria-pressed', b.dataset.f === filter);
+}
+function count() {
+  const good = all.filter((i) => saved.marks[i.id] === 'ok').length, bad = all.filter((i) => saved.marks[i.id] === 'bad').length;
+  byId('good').textContent = good; byId('wrong').textContent = bad; byId('left').textContent = all.length - good - bad;
+  byId('barGood').style.width = good / all.length * 100 + '%'; byId('barBad').style.width = bad / all.length * 100 + '%';
+  for (const p of parts) { const n = p.items.filter((i) => saved.marks[i.id]).length; p.link.lastChild.textContent = n + ' / ' + p.items.length; p.link.classList.toggle('full', n === p.items.length); }
+}
+function mark(item, how) {
+  if (saved.marks[item.id] === how) delete saved.marks[item.id]; else saved.marks[item.id] = how;
+  show(item); keep(); count();
+  if (saved.marks[item.id] === 'bad') item.note.focus();
+}
+function show(item) {
+  const is = saved.marks[item.id] || ''; item.el.dataset.is = is;
+  item.yes.setAttribute('aria-pressed', is === 'ok'); item.no.setAttribute('aria-pressed', is === 'bad');
+}
+
+const main = byId('main'), nav = byId('nav');
+const places = el('div', { className: 'places' });
+for (const [type, name, there] of PLACES) {
+  const box = el('input', { type: 'checkbox', checked: saved.places[type] ?? !!there, onchange: () => { saved.places[type] = box.checked; keep(); } });
+  places.append(el('label', {}, box, name));
+}
+main.append(el('section', { id: 'start' },
+  el('h1', { textContent: 'قبل تبدأون' }),
+  el('ol', { className: 'steps' },
+    el('li', {}, ...rich('افتح NextM ثم `Host server`، واختر Friends، واضغط `Save & start`.')),
+    el('li', {}, ...rich('اضغط `Copy the address` وأرسله لخويك، ثم `Play here`.')),
+    el('li', {}, ...rich('خويك: `Servers` ثم `Join by address` ويلصق العنوان.')),
+    el('li', {}, ...rich('حط الأماكن الناقصة: `/place` ثم What\'s missing. وقف بالمكان واختر Put one here.')),
+    el('li', {}, ...rich('مكان ID اكتب رقم خويك، تلقاه من `/players`. وخل NextM مفتوح، السيرفر يوقف إذا سكّرته.'))),
+  el('p', { className: 'about', textContent: 'الأماكن. اللي عليها صح موجودة عندك من الحين:' }), places));
+
+for (const [key, title, about, items] of SECTIONS) {
+  const part = { items: [], el: el('section', { id: key }, el('h2', { textContent: title }), el('p', { className: 'about' }, ...rich(about))) };
+  items.forEach(([who, name, how, end], n) => {
+    const item = { id: key + n, who, name, how, title };
+    item.yes = el('button', { className: 'ok', type: 'button', textContent: 'تمام', onclick: () => mark(item, 'ok') });
+    item.no = el('button', { className: 'no', type: 'button', textContent: 'خربان', onclick: () => mark(item, 'bad') });
+    item.note = el('textarea', { placeholder: 'وش صار بالضبط؟', ariaLabel: 'وش صار بالضبط: ' + name, value: saved.notes[item.id] || '', oninput: () => { saved.notes[item.id] = item.note.value; keep(); } });
+    item.el = el('div', { className: 'item' },
+      el('div', {}, el('h3', {}, name, ' ', el('span', { className: 'who ' + who, textContent: WHO[who] })), el('p', {}, ...rich(how)), el('p', { className: 'end' }, 'المفروض: ', ...rich(end))),
+      el('div', { className: 'marks' }, item.yes, item.no), item.note);
+    show(item); part.items.push(item); all.push(item); part.el.append(item.el);
+  });
+  part.link = el('a', { href: '#' + key }, title, el('span')); nav.append(part.link); parts.push(part); main.append(part.el);
+}
+main.append(el('p', { id: 'nothing', className: 'lead', hidden: true, textContent: 'ما فيه شيء هنا.' }));
+
+const tools = byId('tools');
+for (const [f, name] of FILTERS) { const b = el('button', { type: 'button', textContent: name, onclick: () => { filter = f; sift(); scrollTo(0, 0); } }); b.dataset.f = f; tools.append(b); }
+tools.append(el('button', { type: 'button', className: 'send', textContent: 'انسخ المشاكل', onclick: () => {
+  const bad = all.filter((i) => saved.marks[i.id] === 'bad');
+  if (!bad.length) return tell('ما فيه شيء خربان للحين');
+  copy('مشاكل تجربة NextM (' + byId('good').textContent + ' تمام، ' + bad.length + ' خربان، ' + byId('left').textContent + ' باقي)\n' + bad.map((i, n) => (n + 1) + '. ' + i.title + ' > ' + i.name + ': ' + ((saved.notes[i.id] || '').trim() || 'خربان')).join('\n'), 'انتسخت، الصقها لي بالمحادثة');
+} }));
+count(); sift();
+const head = document.querySelector('header'), room = () => { document.documentElement.style.scrollPaddingTop = head.offsetHeight + 16 + 'px'; };
+room(); addEventListener('resize', room);
+</script>
+</body>
+</html>

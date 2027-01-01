@@ -1,0 +1,16 @@
+description = "NextM mechanics: repair and customise the vehicle in the workshop, with a quote the client accepts"
+version = "1.1.2"
+server_scripts = ["nextm.luau", "config.luau", "colours.luau", "measured.luau", "parts.luau", "lines.luau", "server.luau"]
+client_scripts = ["nextm.luau", "client.luau"]
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/mechanic.css",
+    "ui/mechanic.js",
+    "ui/icons.js",
+    "ui/sheets.js",
+    "ui/fonts/barlow-condensed-600.woff2",
+    "ui/fonts/barlow-condensed-600-ext.woff2",
+    "ui/fonts/barlow-condensed-700.woff2",
+    "ui/fonts/barlow-condensed-700-ext.woff2",
+]

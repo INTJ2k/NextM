@@ -1,0 +1,757 @@
+{
+ "version": 1,
+ "objects": [
+  {
+   "model": "flat_c_shell",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_locker",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_shelf",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_counter",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_fridge",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_island",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_stool",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_stool7",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_stool8",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_console",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_sofa",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_sofaback",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_sofaend",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_table",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_table2",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_lamp",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_plant",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_bookcase",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_bed",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_night",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_night20",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_desk",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_chair",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_drawers",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_plant2",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_wardrobe",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_seat",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_vanity",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_tub",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_glass",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_toilet",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_cistern",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_basket",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_plant3",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_w1",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_w2",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_w3",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_w4",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_w5",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_t1",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_t2",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_c1",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_c2",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_c3",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_c_b1",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": true,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_shell",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": false,
+   "frozen": true,
+   "distance": 60
+  },
+  {
+   "model": "flat_kitchen",
+   "pos": [
+    -380,
+    1184,
+    300
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "solid": false,
+   "frozen": true,
+   "distance": 60
+  }
+ ]
+}

@@ -1,0 +1,965 @@
+-- XEL framework (https://github.com/xel-framework/xel). Copyright (c) the XEL authors. LGPL-3.0-or-later: see LICENSE.
+-- The page's other half: what it should show is kept here, so it can be shown
+-- again if the browser unloads or restarts, and focus follows what is open.
+
+Page = {
+	works = false, -- the page has said it is there
+	given_up = false, -- it never did: menus go through TextUI
+	joined = false, -- the game has been seen ready once since joining
+}
+
+local state = {} -- action -> the last message, for those that stay on screen
+local hud = { visible = false }
+local modal = {} -- which of the screens that take the mouse are open
+local typing, typing_since = false, 0
+local has_page = type(SendNUIMessage) == "function"
+
+local function send(message)
+	if Page.works then
+		SendNUIMessage(message)
+	end
+end
+Page.send = send -- for what changes too often to be kept: it is not shown again after a reload
+
+-- The black loading screen over everything (the move to the scene, a spawn).
+-- Kept with the rest, so that a page that only now got ready shows it too (joining).
+-- `clear`: nothing over the picture, only the list out of sight (the trip through the clouds).
+function Page.loading(on_: boolean, clear: boolean?)
+	state.loading = { action = "loading", on = on_, clear = clear == true }
+	send(state.loading)
+	if not on_ then
+		Page.joined = true -- the world is in sight: the list in its scene, or the character where they play
+	end
+end
+
+-- A loading screen of another resource (nextm_loading) says every moment that it is up: this
+-- page leaves it the mouse and keyboard meanwhile, and takes them back when it stops saying so.
+-- `screen_quiet`: how high it wants the camera meanwhile, so that the street isn't heard.
+local screen_until, screen_quiet = 0, 0
+local screen_going = false -- it said how long the way down takes: once
+
+-- A page can have the screen and still not get the keyboard: on build 192 it only does
+-- the first time, and anyone can lose it by switching windows. So while a screen is open,
+-- this side reads the keys too and hands them over; the page uses them when it has none
+-- of its own.
+local function set_typing(on_: boolean)
+	if typing ~= on_ then
+		typing, typing_since = on_, now()
+		HoldKeys("form", on_)
+		input.text(on_)
+	end
+end
+
+-- The inventory of someone who walks meanwhile: the page has the pointer alone, the keys stay the game's.
+local walking = false -- decided when it opens
+local field = false -- they are typing an amount: the keyboard is the page's until they are done
+local has_keys = false
+function Page.walks(): boolean
+	if not walking or field or not modal.inventory then
+		return false
+	end
+	for name in modal do
+		if name ~= "inventory" then
+			return false -- something over it, which wants the keyboard
+		end
+	end
+	return true
+end
+
+local function focus()
+	if not has_page then
+		return
+	end
+	local want = Page.works and next(modal) ~= nil and now() >= screen_until
+	local free = want and Page.walks()
+	local keys = want and not free
+	local focused = IsNuiFocused()
+	if want ~= focused or (want and keys ~= has_keys) then
+		set_typing(false)
+		if want and not focused and type(input.overlay_busy) == "function" and input.overlay_busy() then
+			return -- the console or a menu of the platform is open: later
+		end
+		if want then
+			SetNuiFocusKeepInput(true) -- so that this side can read the keys
+		end
+		SetNuiFocus(keys, want)
+		has_keys = keys
+	end
+	set_typing(keys)
+	-- A menu that leaves the player free: no focus, only its own keys. The same for an inventory they walk with,
+	-- whose clicks must not be blows either.
+	MenuKeys.take("page", (state.menu ~= nil and not want) or free)
+	Body.hands("inventory", free)
+end
+
+local HANDED = { "left", "right", "up", "down", "home", "end", "delete", "tab" }
+
+-- The player's own keys, chosen in the launcher (In Game Settings); the server's are for those who chose none.
+-- A script of yours does the same with one line:
+--   local key = NextM.key("my_script.open", "Open my menu", "j")
+-- and its key is in that list too, after the first time it ran.
+local NAMES = {
+	inventory = "Inventory", interact = "Interact", hud = "Show the HUD", cancel = "Cancel, stop a gesture",
+	quick = "Quick menu", map = "Map", lock = "Lock your vehicle", view = "First person view", jobmenu = "Job menu", actions = "Actions menu",
+}
+local function own_keys(keys)
+	local mine = {}
+	for name, key in keys do
+		mine[name] = NextM.key("nextm." .. name, NAMES[name] or name, key)
+	end
+	return mine
+end
+on("tick", function()
+	if not typing then
+		return
+	end
+	local text, pressed = input.typed(), {}
+	if now() - typing_since < 0.15 then
+		return -- the key that opened the screen, and its letter a moment later
+	end
+	for _, key in HANDED do
+		if input.pressed(key) then
+			table.insert(pressed, key)
+		end
+	end
+	-- F2 and the like type nothing: the key that closes a screen again.
+	local own = Page.settings and Page.settings.keys.inventory or ""
+	if #own > 1 and not table.find(HANDED, own) and input.pressed(own) then
+		table.insert(pressed, own)
+	end
+	if text ~= "" or #pressed > 0 then
+		send({ action = "typed", text = text, keys = pressed })
+	end
+end)
+
+-- A screen that stays: shown now and after a reload.
+function Page.show(action: string, message, takes_mouse: boolean?)
+	message.action = action
+	state[action] = message
+	modal[action] = takes_mouse or nil
+	send(message)
+	focus()
+end
+
+function Page.hide(action: string, message)
+	state[action], modal[action] = nil, nil
+	message = message or { open = false }
+	message.action = action
+	send(message)
+	focus()
+end
+
+-- Their pockets, or the edit mode over them.
+function Page.inventory(): boolean
+	return modal.inventory == true or modal.edit == true
+end
+
+-- `but`: not counting this one.
+function Page.isOpen(but: string?): boolean
+	for action in modal do
+		if action ~= but then
+			return true
+		end
+	end
+	return state.menu ~= nil or TextUI.isOpen()
+end
+
+-- For other resources' own pages: whether a menu, a form or a page of NextM is on the player's screen now, so as not to
+-- draw over it (nextm_dev's live panel hides meanwhile). `call("nextm_core", "menuOpen")`.
+if type(provide) == "function" then
+	provide("menuOpen", function()
+		return Page.isOpen()
+	end)
+end
+
+function Page.notify(n)
+	if Page.works then
+		send({ action = "notify", text = n.text, type = n.type, title = n.title, ms = n.ms or 5000, tag = n.tag })
+	else
+		ui.notify(n.text, n.ms)
+	end
+end
+
+-- Takes a notice off the screen before its time: the one sent with this `tag` (a string), if still there.
+function Page.closeNotice(tag)
+	if Page.works and type(tag) == "string" then
+		send({ action = "notify_close", tag = tag })
+	end
+end
+if type(provide) == "function" then
+	provide("closeNotice", function(tag)
+		Page.closeNotice(tag)
+	end)
+end
+
+-- The dispatch's cards at the top right (nextm_jobs): {list, more, left, all, yes, no}, or false for none. Whether the
+-- page draws them.
+if type(provide) == "function" then
+	provide("calls", function(what)
+		if not Page.works then
+			return false
+		end
+		send({ action = "calls", calls = type(what) == "table" and what or nil })
+		return true
+	end)
+end
+
+-- What came into the pockets and what left them: {{name, label, by}}.
+net.on("nextm:client:items", function(news)
+	if type(news) ~= "table" then
+		return
+	end
+	if Page.works then
+		return send({ action = "items", list = news })
+	end
+	for _, n in news do
+		ui.notify(`{n.by > 0 and "+" or ""}{n.by} {n.label}`, 3000)
+	end
+end)
+
+-- Another resource has a screen of its own over everything: our HUD, the speedometer and the prompts of places are
+-- away meanwhile. The platform doesn't say who asks, nor when they stop: so each gives its name, says it again at least
+-- every three seconds, and is forgotten otherwise.
+local LEASE = 3
+local screens = {} -- name -> until when
+local wished = false -- whether the HUD would be there
+
+-- One of the two screens that hold the camera themselves is there.
+function Page.watched(): boolean
+	return (screens.nextm_character or 0) > now() or (screens.nextm_mechanic or 0) > now()
+end
+
+function Page.clear(): boolean
+	local t = now()
+	for name, till in screens do
+		if till > t then
+			return true
+		end
+		screens[name] = nil
+	end
+	return false
+end
+
+-- Only what changed goes to the page.
+function Page.hud(changes)
+	if changes.visible ~= nil then
+		wished = changes.visible
+	end
+	changes = table.clone(changes)
+	changes.visible = wished and not Page.clear()
+	local patch = { action = "hud" }
+	local any = false
+	for k, v in changes do
+		if hud[k] ~= v then
+			hud[k], patch[k], any = v, v, true
+		end
+	end
+	if any then
+		send(patch)
+	end
+end
+
+if type(provide) == "function" then
+	provide("clearScreen", function(name, on_)
+		if type(name) ~= "string" or name == "" or #name > 64 then
+			return false
+		end
+		screens[name] = on_ == true and now() + LEASE or nil
+		Page.hud({})
+		return true
+	end)
+end
+
+-- What the player is busy with, under their money: the work in hand, how much of it is done, the time left. It belongs
+-- to one resource at a time, which says it again at least every three seconds. False: the page can't show it.
+local task = nil -- {name, till, message}
+local shown_task = nil
+local function draw_task()
+	local want = task and now() < task.till and not Page.clear() and task.message or nil
+	if want ~= shown_task then
+		shown_task = want
+		if want then
+			Page.show("task", want)
+		else
+			Page.hide("task")
+		end
+	end
+end
+if type(provide) == "function" then
+	provide("task", function(name, values)
+		if type(name) ~= "string" or name == "" or (task and task.name ~= name and now() < task.till) then
+			return false
+		end
+		if type(values) ~= "table" then
+			task = nil
+			draw_task()
+			return false
+		end
+		local m = { open = true }
+		for _, key in { "title", "text", "note" } do
+			m[key] = type(values[key]) == "string" and values[key]:sub(1, 200) or nil
+		end
+		for _, key in { "done", "count", "seconds" } do
+			m[key] = type(values[key]) == "number" and values[key] or nil
+		end
+		-- The time runs on the page: the same task again is no news.
+		local same = task ~= nil and task.name == name
+		for _, key in { "title", "text", "note", "done", "count" } do
+			same = same and task.message[key] == m[key]
+		end
+		same = same and math.abs((m.seconds or -9) - (task.message.seconds and task.ends - now() or -9)) < 2
+		if not same then
+			task = { name = name, message = m, ends = now() + (m.seconds or 0) }
+		end
+		task.till = now() + LEASE
+		draw_task()
+		return Page.works
+	end)
+	set_interval(1000, draw_task)
+end
+
+-- The same for the vehicle's (client/drive.luau, which keeps `all`). It can come ten times a second.
+function Page.drive(patch, all)
+	local message = table.clone(all)
+	message.action = "drive"
+	state.drive = message
+	send(patch)
+end
+
+function Page.driving(): boolean
+	return state.drive ~= nil and state.drive.open == true
+end
+
+-- The way they look, in degrees, and the part of the map; no way: no compass.
+local compass_was = ""
+function Page.compass(way: number?, area: string?)
+	local is = `{way} {area}`
+	if is ~= compass_was then
+		compass_was = is
+		state.compass = { action = "compass", way = way, area = area }
+		send(state.compass)
+	end
+end
+
+local function everything()
+	if state.init then
+		send(state.init)
+	end
+	local all = table.clone(hud)
+	all.action = "hud"
+	send(all)
+	for action, message in state do
+		if action ~= "init" then
+			send(message)
+		end
+	end
+	focus()
+end
+
+---------------------------------------------------------------------------
+-- Questions from server scripts: one at a time, the newest wins
+---------------------------------------------------------------------------
+
+local asking = {} -- "menu" / "dialog" / "progress" -> request id
+local closing = nil
+
+local function answer(kind: string, id: any, value)
+	if asking[kind] == nil or asking[kind] ~= id then
+		return
+	end
+	asking[kind] = nil
+	net.emit("nextm:ui:result", id, value)
+	if kind == "progress" then
+		return Page.hide("progress")
+	end
+	-- The script often asks the next thing at once: leave the screen up for a
+	-- moment rather than let it blink.
+	closing = kind
+	local last = state[kind]
+	-- A page of its own (a shop, the gestures) asks again after each choice: it has longer.
+	set_timeout(if last and last.look and not (last.shop and last.shop.one) then 2000 else 250, function()
+		if closing == kind and not asking[kind] then
+			Page.hide(kind)
+			closing = nil
+		end
+	end)
+end
+
+local function ask(kind: string, id: any, def, as_text)
+	if type(id) ~= "string" or type(def) ~= "table" then
+		return
+	end
+	if not Page.works then
+		if Page.given_up then
+			return as_text(id, def)
+		end
+		return net.emit("nextm:ui:result", id, false)
+	end
+	if kind ~= "progress" and modal.inventory then
+		-- Asked from their pockets: left open, these would take the keys from what is asked.
+		Page.hide("inventory")
+		net.emit("nextm:inv:close")
+	end
+	for _, other in kind == "progress" and { "progress" } or { "menu", "dialog" } do
+		if asking[other] then
+			net.emit("nextm:ui:result", asking[other], false)
+			asking[other] = nil
+		end
+		if other ~= kind then
+			Page.hide(other)
+		end
+	end
+	if kind ~= "progress" then
+		closing = nil -- it takes the place of the one that was about to go. A bar takes nobody's
+	end
+	asking[kind] = id
+	local message = table.clone(def)
+	message.open, message.id = true, id
+	local holds = kind == "dialog" or (kind == "menu" and (def.hold == true or not MenuKeys.able()))
+	if kind == "menu" then
+		message.free, message.pad = not holds, Page.onPad
+	end
+	Page.show(kind, message, holds)
+end
+
+net.on("nextm:ui:menu", function(id, def)
+	ask("menu", id, def, TextUI.menu)
+end)
+net.on("nextm:ui:dialog", function(id, def)
+	ask("dialog", id, def, TextUI.dialog)
+end)
+net.on("nextm:ui:progress", function(id, def)
+	ask("progress", id, def, TextUI.progress)
+	if Page.works then
+		set_timeout(def.ms, function()
+			answer("progress", id, true)
+		end)
+	end
+end)
+net.on("nextm:ui:close", function(id)
+	TextUI.close(id)
+	for kind, open in asking do
+		if open == id then
+			asking[kind] = nil
+			Page.hide(kind)
+			break
+		end
+	end
+end)
+net.on("nextm:ui:notify", Page.notify)
+
+-- A bar that fills takes no mouse, so stopping it is a key.
+on("tick", function()
+	local id = asking.progress
+	if id and state.progress and state.progress.cancel and Page.pressed("cancel") then
+		answer("progress", id, false)
+	end
+end)
+
+-- Anything open on the player's screen goes (they went down, they left).
+function Page.dismiss()
+	for kind, id in table.clone(asking) do
+		asking[kind] = nil
+		net.emit("nextm:ui:result", id, false)
+		Page.hide(kind)
+	end
+	TextUI.dismiss()
+	if modal.edit then
+		Page.hide("edit")
+	end
+	if modal.inventory then
+		Page.hide("inventory")
+		net.emit("nextm:inv:close")
+	end
+end
+
+-- At once, and all of it: the script hears that the player closed it.
+local function shut_menu()
+	local id = asking.menu
+	if id then
+		asking.menu = nil
+		net.emit("nextm:ui:result", id, false)
+		Page.hide("menu")
+	end
+end
+
+-- The keys of a menu that leaves the player free. The page has no keyboard then: it is
+-- handed what was pressed.
+local function roaming(): boolean
+	return state.menu ~= nil and next(modal) == nil
+end
+on("tick", function()
+	if not roaming() then
+		return
+	end
+	local keys, pad = MenuKeys.read()
+	if #keys == 0 then
+		return
+	end
+	if Page.works then
+		send({ action = "typed", free = true, keys = keys, pad = pad })
+	elseif table.find(keys, "close") then
+		shut_menu() -- the browser is starting again: they aren't stuck with it
+	end
+end)
+
+-- A menu of a place closes when they walk away from it, and any menu they walk about with
+-- when the game's own map or menu opens, whose keys are its own.
+set_interval(250, function()
+	local def = state.menu or TextUI.menuOpen()
+	if not def then
+		return
+	end
+	local spot, gone = def.near, false
+	if type(spot) == "table" and type(def.reach) == "number" then
+		local self = me()
+		local p = self and player(self.id)
+		gone = p ~= nil and p.pos ~= nil and NextM.distance(spot, p.pos) > def.reach
+	end
+	if gone or (not def.hold and type(IsTitleOverlayOpen) == "function" and IsTitleOverlayOpen() == true) then
+		shut_menu()
+		if TextUI.menuOpen() then
+			TextUI.dismiss()
+		end
+	end
+end)
+
+---------------------------------------------------------------------------
+-- What the page sends back
+---------------------------------------------------------------------------
+
+local files_asked, files_told = false, false
+
+local function route(name: string, fn)
+	RegisterNUICallback(name, function(data, cb)
+		cb({ ok = true })
+		fn(type(data) == "table" and data or {})
+	end)
+end
+
+if has_page then
+	route("ready", function()
+		Page.works, Page.given_up = true, false
+		everything()
+		if type(screen) == "table" and type(screen.uncover) == "function" then
+			set_timeout(600, function()
+				screen.uncover() -- ours is drawn by now: the launcher's goes
+			end)
+		end
+		-- Once a visit: the page measures its own files against this version's sizes (files.luau).
+		if not files_asked and type(UiFiles) == "table" then
+			files_asked = true
+			SendNUIMessage({ action = "files", files = UiFiles })
+		end
+	end)
+	-- The gestures' pictures, ten to a sheet: they are nextm_emotes' files, this page can't open them itself.
+	RegisterNUICallback("emotePictures", function(data, cb)
+		local n = type(data) == "table" and tonumber(data.sheet)
+		local ok, sheet = pcall(call, "nextm_emotes", "pictures", n)
+		cb({ sheet = ok and type(sheet) == "string" and sheet or nil })
+	end)
+	-- Those that came missing or short: said in their F9 console, and once to the server.
+	route("files", function(d)
+		if files_told or type(d.bad) ~= "table" or #d.bad == 0 then
+			return
+		end
+		files_told = true
+		local list = {}
+		for i, f in d.bad do
+			if i > 32 or type(f) ~= "table" or type(f.file) ~= "string" or not (type(UiFiles) == "table" and UiFiles[f.file]) then
+				continue
+			end
+			local size = tonumber(f.size) or -1
+			print(`NextM's page: resources/nextm_core/{f.file} reached this game {if size < 0 then "missing" else `with {size} bytes instead of {UiFiles[f.file]}`}. Check that file on the server.`)
+			table.insert(list, { file = f.file, size = size })
+		end
+		if #list > 0 then
+			net.emit("nextm:page:files", list)
+		end
+	end)
+	route("characterSelect", function(d)
+		Body.leaving()
+		net.emit("nextm:char:select", d.citizenid, d.look == true or nil)
+	end)
+	route("characterCreate", function(d)
+		Body.leaving()
+		net.emit("nextm:char:create", d)
+	end)
+	-- The look someone is choosing, or the character they point at: shown as a person on
+	-- the scene's spot, or put on them as soon as the platform allows (Body.point).
+	route("characterLook", function(d)
+		if not modal.characters then
+			return
+		end
+		local look = type(d.model) == "string" and #d.model <= 16 and d.model:match("^%x+$") and d.model:lower() or nil
+		local preset = type(d.preset) == "string" and #d.preset == 8 and d.preset:match("^%x+$") and d.preset:lower() or nil
+		-- `roll`: a new character's outfit at random, a new one for each number.
+		local roll = type(d.roll) == "number" and d.roll >= 1 and d.roll < 2 ^ 31 and math.floor(d.roll) or nil
+		if look then
+			Body.point(look, preset, roll, type(d.pieces) == "table" and d.pieces or nil)
+		end
+	end)
+	route("characterDelete", function(d)
+		net.emit("nextm:char:delete", d.citizenid)
+	end)
+	route("inventoryMove", function(d)
+		net.emit("nextm:inv:move", d.from, d.fromSlot, d.to, d.toSlot, d.count)
+	end)
+	route("inventoryUse", function(d)
+		-- The bag goes by itself: what is used is done in the open.
+		Page.hide("inventory")
+		net.emit("nextm:inv:close")
+		net.emit("nextm:inv:use", d.slot)
+	end)
+	route("inventoryGive", function(d)
+		net.emit("nextm:inv:give", d.slot, d.count, d.target)
+	end)
+	route("inventoryDestroy", function(d)
+		net.emit("nextm:inv:destroy", d.slot, d.count)
+	end)
+	route("inventoryDrop", function(d)
+		net.emit("nextm:inv:drop", d.slot, d.count)
+	end)
+	-- The player arranges their screen (ui/edit.js): what they chose is theirs, and kept by the server for them.
+	route("editOpen", function(d)
+		Page.edit(d.scene)
+	end)
+	route("editSave", function(d)
+		if type(d.ui) == "table" and Page.settings then
+			Page.settings.ui = d.ui
+			Places.try(nil)
+			Page.init() -- for a page that is loaded again
+			net.emit("nextm:ui:save", d.ui)
+		end
+	end)
+	route("editMap", function(d)
+		Places.try(d.map) -- the blips follow while they choose
+	end)
+	route("editClose", function()
+		Places.try(nil)
+		Page.hide("edit")
+	end)
+	route("inventoryClose", function()
+		Page.closeInventory()
+	end)
+	route("inventoryKeys", function(d)
+		field = walking and d.on == true
+		focus()
+	end)
+	route("menuSelect", function(d)
+		answer("menu", d.id, d.index)
+	end)
+	route("menuBack", function(d)
+		answer("menu", d.id, "back")
+	end)
+	route("menuClose", function(d)
+		if asking.menu and asking.menu == d.id then
+			shut_menu()
+		end
+	end)
+	route("dialogSubmit", function(d)
+		answer("dialog", d.id, type(d.values) == "table" and d.values or {})
+	end)
+	route("dialogClose", function(d)
+		answer("dialog", d.id, false)
+	end)
+	route("progressCancel", function(d)
+		answer("progress", d.id, false)
+	end)
+	route("respawn", function()
+		net.emit("nextm:respawn")
+	end)
+	on("nui_unloaded", function()
+		Page.works = false
+	end)
+end
+
+-- Sent again when the player moves their HUD (/hudzone) or wants other units (/units).
+function Page.init()
+	local m = Page.settings
+	local drive, unit = m.drive, NextM.player and NextM.player.metadata.speedUnit
+	if unit == "auto" and Page.metric ~= nil then
+		unit = if Page.metric then "kmh" else "mph" -- they asked for what the game itself shows
+	end
+	if type(drive) == "table" and (unit == "kmh" or unit == "mph") then
+		drive = table.clone(drive)
+		drive.unit = unit
+	end
+	Page.show("init", {
+		locale = m.locale,
+		currency = m.currency,
+		keys = m.keys,
+		theme = m.theme,
+		hudMode = m.hudMode,
+		inventoryLayout = m.inventoryLayout,
+		ui = m.ui,
+		customize = m.customize,
+		hudShift = m.hudShift,
+		drive = drive,
+		safeZone = NextM.player and tonumber(NextM.player.metadata.hudZone) or 0,
+	})
+end
+
+-- Which the player uses now, the keyboard or a controller: the last one pressed. The platform
+-- doesn't say, so watch a few buttons of each. Page.onInput(fn) runs fn when it changes.
+Page.onPad = false
+local changed = {}
+function Page.onInput(fn)
+	table.insert(changed, fn)
+end
+local PAD_BUTTONS = { "a", "b", "x", "y", "up", "down", "left", "right", "lb", "rb" }
+local KEYS = { "w", "a", "s", "d", "e", "f", "space", "shift", "enter", "escape" }
+local function set_pad(on: boolean)
+	if Page.onPad ~= on then
+		Page.onPad = on
+		for _, fn in changed do
+			fn()
+		end
+	end
+end
+on("tick", function()
+	if type(input.pad_pressed) == "function" then
+		for _, b in PAD_BUTTONS do
+			if input.pad_pressed(b) then
+				return set_pad(true)
+			end
+		end
+	end
+	for _, k in KEYS do
+		if input.pressed(k) then
+			return set_pad(false)
+		end
+	end
+end)
+
+-- The keys a menu names follow it too.
+Page.onInput(function()
+	if roaming() then
+		send({ action = "typed", free = true, keys = {}, pad = Page.onPad })
+	end
+end)
+
+-- What to show for one of our own keys: the keyboard's, or the controller's while that is in use.
+local PAD_LABEL = {
+	a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB",
+	up = "\u{2191}", down = "\u{2193}", left = "\u{2190}", right = "\u{2192}",
+}
+function Page.keyLabel(name: string): string
+	local m = Page.settings
+	local pad = m and m.pad and m.pad[name]
+	if Page.onPad and pad ~= nil and pad ~= "" then
+		local parts = {}
+		for part in string.gmatch(pad, "[^+]+") do
+			table.insert(parts, PAD_LABEL[part] or part:upper())
+		end
+		return table.concat(parts, " ")
+	end
+	return m and m.keys[name] and m.keys[name]:upper() or ""
+end
+
+-- One of our own keys went down, on the keyboard or the controller.
+function Page.pressed(name: string): boolean
+	local m = Page.settings
+	if not m then
+		return false
+	end
+	local pad = m.pad and m.pad[name]
+	local key = m.keys[name]
+	if type(key) == "string" and key ~= "" and input.pressed(key) then
+		Page.onPad = false
+		return true
+	end
+	if pad ~= nil and pad ~= "" and type(input.pad_pressed) == "function" and input.pad_pressed(pad) then
+		Page.onPad = true -- which of the two they play with
+		return true
+	end
+	return false
+end
+
+-- A text of the locales' "ui." ones, in the server's language, or the English one given.
+function Page.word(key: string, english: string): string
+	local locale = Page.settings and Page.settings.locale
+	local text = type(locale) == "table" and locale[key]
+	return if type(text) == "string" then text else english
+end
+
+-- The page has that long to say it is there (ui/main.js, "ready") once it is loaded. One that
+-- doesn't is missing a file, or has one cut short: said in their F9 console and, once, to the
+-- server, whose console says it with their name.
+local PAGE_WAIT = 20
+local page_told = false
+local function page_failed()
+	if not has_page or page_told then
+		return
+	end
+	page_told = true
+	print(`NextM's page did not load: no word from it in {PAGE_WAIT} s. Check that the files of resources/nextm_core/ui/ are all there on the server, whole (index.html, main.js and the rest of resource.toml's files). Menus go through the chat meanwhile.`)
+	net.emit("nextm:page:failed")
+end
+
+net.on("nextm:client:init", function(message)
+	message.keys = own_keys(message.keys)
+	Page.settings = message
+	Page.driveSettings(message.drive)
+	Page.init()
+	if has_page then
+		SetNuiPersistent(true) -- loads it now and keeps it
+	end
+	set_timeout(PAGE_WAIT * 1000, function()
+		if not Page.works then
+			Page.given_up = true
+			page_failed()
+			if state.characters then
+				ui.notify(Page.word("page_failed", "NextM's interface didn't open in your game: please tell the server's staff. Meanwhile, type /char in chat."), 15000)
+			end
+		end
+	end)
+end)
+
+net.on("nextm:client:characters", function(message)
+	if message.open then
+		-- Everyone makes a face of their own. The ready ones are for a game that can't make people.
+		local makes = type(skin) == "table" and type(skin.make) == "function"
+		if not makes then
+			message.canLook = nil
+		end
+		for sex, list in message.models do
+			local left = {}
+			for _, m in list do
+				if (m.made == true) == makes then
+					table.insert(left, m)
+				end
+			end
+			message.models[sex] = if #left > 0 then left else list
+		end
+		Page.hud({ visible = false })
+		-- The loading screen first, so the list never shows over the trip to the scene.
+		Body.scene(message.scene)
+		Page.show("characters", message, true)
+		if Page.given_up then
+			ui.notify("Type /char in chat to choose a character.", 15000)
+		end
+	else
+		Page.hide("characters")
+	end
+end)
+
+net.on("nextm:client:charactersError", function(text)
+	Body.stay()
+	if Page.works then
+		send({ action = "charactersError", text = text })
+	else
+		ui.notify(text, 8000)
+	end
+end)
+
+-- The edit mode, on the inventory or on the HUD. Not on the list of characters, and not while they are down.
+function Page.edit(scene: any)
+	if not Page.works then
+		return ui.notify("This needs the interface, which can't open here.", 6000)
+	end
+	if NextM.player and not Body.down and not modal.edit and Page.settings and (Page.settings.customize ~= false or scene == "map") then
+		local kinds = Places.kinds()
+		if Page.settings.customize == false and #kinds == 0 then
+			return Page.notify({ text = "There are no blips on the map yet.", type = "info", ms = 4000 })
+		end
+		Page.show("edit", { open = true, scene = (scene == "hud" or scene == "map") and scene or "inventory", map = kinds }, true)
+	end
+end
+net.on("nextm:client:edit", function(scene)
+	Page.edit(scene == "map" and "map" or "hud")
+end)
+
+function Page.closeInventory()
+	Page.hide("inventory")
+	net.emit("nextm:inv:close")
+end
+
+net.on("nextm:client:inventory", function(message)
+	if message.open and Page.works then
+		if not modal.inventory then
+			-- On foot, with mouse and keyboard, where the platform can keep single controls from the game.
+			walking = Page.settings ~= nil and Page.settings.walk == true and not Page.onPad and MenuKeys.able() and Body.onFoot()
+			field = false
+		end
+		message.free = walking
+		Page.show("inventory", message, true)
+	elseif message.open then
+		ui.notify("The inventory needs the interface, which can't open here.", 6000)
+		net.emit("nextm:inv:close")
+	else
+		Page.hide("inventory")
+	end
+end)
+
+-- Focus can be lost to the console, or refused while it is open.
+set_interval(700, focus)
+
+local function keep_quiet()
+	Body.quiet(if now() < screen_until then screen_quiet else 0)
+end
+set_interval(500, keep_quiet)
+
+-- For a loading screen, in this game: up (true), gone (false), or only asking (nil). With
+-- `quiet`, the camera waits that many metres up while it is: give 0 just before the picture
+-- shows, and with `arrive` it comes down in one shot of that many milliseconds. Its answer: whether the game is ready behind it, and what it should look and read like.
+if type(provide) == "function" then
+	provide("loadingScreen", function(up, quiet, arrive)
+		if up == true then
+			screen_until = now() + 3 -- a screen that stops answering leaves by itself
+			quiet = tonumber(quiet)
+			screen_quiet = if quiet and quiet == quiet then math.clamp(quiet, 0, 1000) else 0
+			arrive = tonumber(arrive)
+			if arrive and arrive > 0 and not screen_going then
+				screen_going = true
+				Body.arrive(math.min(arrive, 10000))
+			end
+		elseif up == false then
+			screen_until, screen_going = 0, false
+			Body.land()
+		end
+		focus()
+		keep_quiet()
+		local m = Page.settings
+		return {
+			joined = Page.joined == true or NextM.player ~= nil,
+			step = Body.step, -- 1: on the way to the scene, or into the city; 2: the character
+			language = m and m.language or nil,
+			accent = m and m.theme and m.theme.accent or nil,
+			-- Why it may never be ready, for a screen that gives up: no word from the server yet, or no page.
+			settings = m ~= nil,
+			page = Page.works,
+		}
+	end)
+end
+
+-- While the list is open: whether the character pointed at stands there yet, and how
+-- long before the next look can be put on. Said when it changes.
+local told_look = ""
+set_interval(250, function()
+	if not modal.characters then
+		told_look = ""
+		return
+	end
+	-- With people shown nothing waits: their own look changes once, under the loading screen.
+	local ready, wait, coming = true, 0, false
+	if not Preview.on() then
+		ready, wait = Look.status()
+	else
+		coming = Preview.waiting()
+	end
+	local outfits = Preview.outfits()
+	local read = Preview.read
+	local key = `{ready}:{wait}:{outfits}:{read and read.roll or ""}:{coming}`
+	if key ~= told_look then
+		told_look = key
+		send({ action = "characterState", ready = ready, wait = wait, outfits = outfits, read = read, coming = coming })
+	end
+end)
+
+on("resource_stopping", function()
+	set_typing(false)
+	if has_page then
+		SetNuiFocus(false, false)
+	end
+end)

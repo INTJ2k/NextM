@@ -1,0 +1,229 @@
+-- XEL framework (https://github.com/xel-framework/xel). Copyright (c) the XEL authors. LGPL-3.0-or-later: see LICENSE.
+-- Settings of your server. Restart nextm_core (`restart nextm_core`) after a change.
+-- Everything here stays on the server; players only receive what they need.
+
+Config = {
+	locale = "en", -- a file in locales/: "en", "fr"
+	currency = "$",
+	debug = false, -- true: more lines in the console
+	-- The platform's own save, car and peds fight with NextM (save puts a new player straight in the
+	-- world, without making a character), and chat with nextm_chat. true: NextM stops those that run,
+	-- at each start of the server (chat only when nextm_chat runs). A panel that never ran
+	-- preparer.cmd needs it. false: they run, and the console says so at each start.
+	stockOff = true,
+
+	-- The look of the interface. Take the two dashes off a line to change it.
+	theme = {
+		-- NextM: the launcher's look (ui/main.css, "NextM" at the end).
+		style = "game", accent = "#ff3d8b", surface = "#121216", text = "#f4f4f6", glass = 0.9,
+		name = "NextM", logo = "nextm-logo.png",
+		-- style = "game", -- "game": the game's own tiles. "glass": rounded smoked glass
+		-- accent = "#ff93b2", -- the chosen thing, the main button
+		-- surface = "#30142a", text = "#ffffff", -- the panels, and what is written on them
+		-- glass = 0.72, -- how solid the panels are, from 0 to 1
+		-- radius = 26, -- round corners, with the style "glass"
+		-- name = "My server", logo = "logo.png", -- shown when choosing a character
+		-- displayFont = "fonts/mine.woff2", -- the numbers of the money
+		-- A file you add goes in ui/ and in `files` of resource.toml.
+	},
+
+	-- The HUD carries on the game's own: money and job under its stars, hunger and
+	-- thirst under its bars. "auto": each shows when it changes or runs low, and all of
+	-- them while the key below is held. "always": all the time. "off": never.
+	hud = "auto",
+	hudShift = 0, -- moves the money down, in pixels of a 1080-line screen, if the game's own gets in the way
+
+	-- The game's own HUD. hide: it stays away, and ours shows health, stamina, armour and ammunition too, all the
+	-- time (the HUD key hides it). widgets: its parts by the hash of their names, 14 at most; staff find others with
+	-- /hudscan and try them with /hudhide. Needs NextM's engine from 19 December 2026: before that nothing changes.
+	gameHud = {
+		hide = true,
+		widgets = {
+			"0359e1e9", -- the one that D-pad down shows
+			"f61b6146", -- PRE_Meter_Engine: the car's damage over the map
+			"28dd49ea", -- PRE_Meter_Fuel
+			"1a6a53ff", -- SP_Vehicle_Icons: where those two are
+			"03ea3bea", -- GRD_VehicleName: the car's name
+			"1f874655", -- STACK_PlayerStatusIndicators
+			"cec5fd3f", -- PRE_Meter_Stamina
+			"cd251ea3", -- PRE_Meter_Health
+		},
+		learn = false, -- for a while: staff's games tell the server's log which parts show when they run, are hurt or drive
+	},
+
+	-- Players arranging their own screen with /ui: off, our HUD and our bag have a look of their own.
+	ui = { customize = false },
+
+	-- What is shown at the wheel: speed, fuel (with nextm_fuel), lights, and what is wrong. Part of the HUD:
+	-- with hud = "off" there is none.
+	speedometer = {
+		enabled = true,
+		style = "tach", -- "tach": a rev band that climbs, then runs level, over the figures. "digits": big figures, the gear and a box of lamps. "dial": round. "bars": the number over straight bars
+		side = "right", -- "map": beside the mini-map. "right": above the button prompts
+		unit = "kmh", -- "kmh" or "mph". Boats and aircraft show knots
+		passengers = true, -- false: only the driver sees it
+		full = { car = 260, boat = 120, air = 500, pedal = 60 }, -- km/h at which the band is full, by kind of vehicle
+	},
+
+	-- What a new character starts with.
+	start = {
+		money = { cash = 500, bank = 2500, dirty = 0 },
+		items = { { name = "water", count = 2 }, { name = "bread", count = 2 }, { name = "phone", count = 1 }, { name = "idcard", count = 1 } },
+		job = { name = "unemployed", grade = 0 },
+	},
+
+	characters = {
+		slots = 3, -- characters per player
+		canDelete = true, -- players may delete their own (kept in the database, hidden)
+		uniqueNames = true, -- no two characters with the same first and last name
+		isolate = true, -- nobody sees a player who is still choosing
+		minAge = 18,
+		maxAge = 90,
+		-- Where characters without a saved position start: {x=, y=, z=}. nil leaves
+		-- them where the game puts them. `/setspawn` in game sets it for you.
+		spawn = { x = -379.9, y = 1183.7, z = 4.0 }, -- NextM: the starter city
+		-- Where someone stands while choosing, and the still camera on them. `/startspot`
+		-- in game sets the place and the way they face. false: where they are, with the
+		-- game's own camera. camera: metres in front of them, up (below: negative), to the
+		-- side (they stand right of the middle when it is positive), and the field of view.
+		-- lastPlace: at the last place of the character in front (the first of the list, or the one
+		-- just left with /logout), and `at` only for a new player. false: always at `at`.
+		scene = {
+			lastPlace = true,
+			at = { x = -1502.90, y = 166.93, z = 17.51 },
+			heading = 123.2,
+			camera = { distance = 4, height = -0.5, side = 0, fov = 40 },
+		},
+		skyCamera = false, -- NextM: our own start screen instead. true: a character who is somewhere else: there through the clouds, with the game's own camera (false: a black screen)
+		logoutSeconds = 0, -- /logout takes this long, standing still (0: at once)
+		logoutBar = true, -- shows that time as a bar
+		fightSeconds = 60, -- no /logout for this long after a hit given or taken
+		switchSeconds = 0, -- after /logout, this long before a character can be played again
+	},
+
+	money = {
+		max = 1000000000000, -- most an account may hold
+		keepDays = 60, -- days the list of money movements is kept (0: for ever)
+		giveDistance = 5, -- metres, for handing over cash or items
+	},
+
+	paycheck = {
+		minutes = 15, -- 0: no salaries
+		account = "bank",
+		fromSociety = false, -- true: a job with a shared account pays from it, while it can
+	},
+
+	inventory = {
+		slots = 30,
+		maxWeight = 30000, -- grams
+		-- Where it stands on the screen. "stacked": on the right, a stash or a trunk over the pockets. "belt": along
+		-- the bottom, wide and low. "sides": the pockets on the left, the other on the right.
+		layout = "stacked",
+		-- With mouse and keyboard they can walk about while it is open. false: they stand still.
+		walk = true,
+		-- While it is open on foot, the mouse doesn't turn the view. false: it may.
+		stillView = true,
+		-- Things dropped on the ground, for anyone to pick up. Not saved: gone after `minutes`, or a restart.
+		-- perPlayer: piles one character may have lying around.
+		drop = { enabled = true, minutes = 15, perPlayer = 8 },
+	},
+
+	needs = {
+		enabled = true,
+		hungerMinutes = 100, -- minutes from full to empty
+		thirstMinutes = 70,
+		-- At zero, hunger or thirst hurts: `hurt` percent of their health each minute, down to `least` percent and never
+		-- below it. least = 0: until they collapse. deadly = false: it only warns them.
+		deadly = false,
+		hurt = 5,
+		least = 0,
+		remind = 10, -- minutes between two reminders at zero. 0: they are told once
+	},
+
+	death = {
+		enabled = true, -- false: the game's own respawn
+		seconds = 180, -- before they may respawn on their own
+		fee = 500, -- taken from the bank when they do (never below zero)
+		account = "bank",
+		loseItems = false, -- true: pockets are emptied on respawn
+		rejoinDead = true, -- leaving while down doesn't save you
+	},
+
+	vehicles = {
+		plate = "AAA 000", -- A: a letter, 0: a digit
+		onLeave = "garage", -- where a vehicle left out goes: "garage" or "impound"
+		impoundFee = 500,
+	},
+
+	weapons = {
+		-- The server cancels the damage of a weapon that isn't in the attacker's
+		-- pockets: the game itself gives weapons away.
+		enforce = true,
+		blockUnknown = false, -- also cancel weapons this server has no item for
+		-- true: every weapon in the pockets is in the game's weapon wheel, and none that isn't (a small one may still be seen
+		-- there, and can't be held: see config/weapons.luau). The platform can add one only by putting it in the hand for a moment:
+		-- players see each one as they join. false: a weapon enters the wheel when it is first used.
+		wheel = false,
+		-- true: a weapon in the hand that no item in the pockets backs (one picked up in the world, taken from someone the
+		-- player fought, handed by the game or by the platform's /weapon) is taken off at once, out of the wheel too where the
+		-- game lets it. keep: hashes (as `player(id).weapon` says them) of things the game holds like a weapon, never taken off.
+		strip = true,
+		keep = {},
+		-- The game's own interactions switched off in each player's game, on a platform build that can (`interaction.block`,
+		-- after build 196): picking up what lies in the world, and a weapon handed over. {} for none.
+		gameActions = { "pickup", "hand_over_weapon" },
+		-- Minutes a thrown melee weapon's item waits for whoever picks the game's one up, then lies there as an NextM pile.
+		thrownMinutes = 10,
+		-- A weapon of the game picked up in the world (lying in the map, dropped by someone the game moves). "xel": taken off,
+		-- only weapons that are items count (but a weapon a player threw comes back with its item). "melee": a bat, a crowbar
+		-- and the like become an item in the pockets. "all": guns too. worldPickupMax: at most so many a character in 10 minutes.
+		worldPickup = "xel",
+		worldPickupMax = 5,
+	},
+
+	-- How players reach the actions of their job (handcuff, treat, bill...). "native": the game's own targeting
+	-- (hold Left Alt, look at someone or something, pick in the game's list), on builds of the platform that have it,
+	-- and the menus below as well; elsewhere the menus alone. "menus": the menus, places and commands only.
+	interaction = "native",
+
+	-- What players have until they choose their own in NextM, under In Game Settings.
+	-- jobmenu: the actions of one's job (cuff, treat, bill...), for those whose job has some.
+	-- actions: what anyone can do (take a bag, the plant here...). The same key for both: one menu with all. "" for none.
+	keys = { inventory = "tab", interact = "e", hud = "u", cancel = "x", quick = "f1", map = "m", lock = "l", view = "v", actions = "f5", jobmenu = "f5" },
+	-- The same on a controller, or "" for none: a, b, x, y, up, down, left, right, lb, rb,
+	-- lb+left, lb+right, rb+up, rb+down. The game keeps its own use of the button too.
+	-- The two menus have none unless given one, such as actions = "lb+right", jobmenu = "lb+left".
+	pad = { inventory = "rb+down", interact = "right" },
+
+	-- The nearest places, marked on the map (90 at most). style: "icon",
+	-- the game's own icon for each kind of place (a plain point on FasterMP build 192); "dot", always a plain point; or "race", the race flag with a ring on the ground.
+	blips = { enabled = true, max = 90, style = "icon" },
+
+	-- A mark on the ground at places within `distance` metres (75 at most), and none where
+	-- someone stands. After FasterMP build 192. kind: "cylinder", "chevron" or "pink_cylinder".
+	markers = { enabled = false, distance = 25, kind = "cylinder", colour = "pink", scale = 0.5 },
+
+	-- Dragging and carrying someone, from the quick menu (F1). Metres. reach: to take hold of them. loose: further
+	-- apart than this they are let go. car: how far a vehicle may be to put them in it. gap: how far behind they come,
+	-- and lift: how high they hang. m, f: where a man or a woman is held, from the middle of the one who holds them: to
+	-- the right, ahead, up; as the game's own carrying has it. down: the same for who lies on the ground.
+	hold = {
+		reach = 2.5, loose = 12, car = 6,
+		drag = { gap = 0.95, lift = 0, m = { 0, 0.45, 0 }, f = { 0, 0.45, 0 }, down = { 0, -0.95, 0 } },
+		carry = { gap = 0.4, lift = 1.35, m = { -0.114, -0.071, 0.595 }, f = { -0.15, -0.03, 0.501 } },
+	},
+
+	-- Who stands at a place set in /place to "someone" without a model: one of these, by the place's number.
+	people = {
+		"s_m_x_aa_shopkeeperbodega_00", "s_f_x_aa_shopkeeperbodega_00", "s_m_x_aa_shopkeepercarsales_00",
+		"s_f_x_aa_shopkeepercarsales_00", "s_f_x_aa_shopkeeperclothingmid_00", "s_m_x_aa_gasstation_00",
+		"s_f_x_aa_gasstation_uniform_mixed_mid_00", "s_m_x_aa_carrentalstaff_00", "s_f_x_aa_carrentalstaff_00",
+		"a_m_x_kl_genshopkeeper_00", "a_f_x_kl_genshopkeeper_00",
+	},
+
+	-- How fast staff fly with /noclip, in metres a second: no key, Shift, Alt. Needs a platform build after build 197;
+	-- before it, its own (12, 36, 3). Higher is not always faster: it moves at most 1 m a frame.
+	noclip = { normal = 12, fast = 36, slow = 3 },
+
+	saveSeconds = 60, -- positions and needs; money and items are saved at once
+}

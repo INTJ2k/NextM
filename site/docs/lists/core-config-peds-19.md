@@ -1,0 +1,21 @@
+| Name | Hash |
+|---|---|
+| `s_m_x_aa_armoredswat_00` | `e30935864a8fdb5a` |
+| `s_m_x_aa_lightarmoredswat_00` | `f3de794c9bfd8990` |
+| `s_m_x_bv_tacticallight_00` | `e2e530244aee6ad9` |
+| `s_m_x_ca_tacticalheavy_00` | `d40a8807acd40bb6` |
+| `s_m_x_ca_tacticallight_00` | `c68476a4c53299dd` |
+| `s_m_x_kc_tacticalheavy_00` | `3e66882a045e8fc4` |
+| `s_m_x_kc_tacticallight_00` | `47f2958a688e9b31` |
+| `s_m_x_lc_tacticalheavy_00` | `45bb0d6d02747cd5` |
+| `s_m_x_lc_tacticallight_00` | `228c23c0ed1ed974` |
+| `s_m_x_lx_policelighttactical_00` | `c92a7b24e3281567` |
+| `s_m_x_lx_tacticalheavy_00` | `ac206f21e169c079` |
+| `s_m_x_mc_tacticalheavy_00` | `e3dc50294544f3db` |
+| `s_m_x_mc_tacticallight_00` | `6dbea7e6647e3173` |
+| `s_m_x_pg_tacticallight_00` | `96146f1ca3588219` |
+| `s_m_x_vb_tacticallight_00` | `0c9a8ed76ff8c53a` |
+| `s_m_x_vc_tacticallight_00` | `805b0bb8d215893f` |
+| `s_m_x_vd_policeairporttacticallight_00` | `a18ba334ebda2c28` |
+| `s_m_x_vd_tacticalheavy_00` | `bad2d44a1c5b52fb` |
+| `s_m_x_vd_tacticallight_00` | `292ce54b9c729be0` |
